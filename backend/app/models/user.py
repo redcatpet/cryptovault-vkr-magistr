@@ -15,7 +15,7 @@ class User(Base):
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     is_superuser: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    display_currency: Mapped[str] = mapped_column(String(8), default="USD", nullable=False)
+    display_currency: Mapped[str] = mapped_column(String(8), default="RUB", nullable=False)
 
     # --- Security extensions ---
     email_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)

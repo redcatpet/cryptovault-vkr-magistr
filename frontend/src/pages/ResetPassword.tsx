@@ -80,7 +80,7 @@ export default function ResetPassword() {
         )}
 
         <div className="mt-6 text-center text-sm">
-          <Link to="/login" className="text-slate-400 hover:text-slate-200">
+          <Link to="/login" className="text-slate-500 hover:text-slate-800">
             ← Ко входу
           </Link>
         </div>

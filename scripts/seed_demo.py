@@ -1,11 +1,14 @@
-"""Seed a demo account with a rich portfolio, watchlist, and alerts.
+"""Seed a demo account with a representative Russian-equities portfolio,
+watchlist, and alerts.
 
 Useful for screenshots, demos, and verifying the stack end-to-end.
 
 Run while the backend is already up on http://127.0.0.1:8000 — this script
 makes REST calls, it does NOT touch the DB directly. So it works against any
-deployment (local SQLite dev or a production Postgres cluster) without extra
-configuration.
+deployment (local SQLite dev or a production Postgres cluster) without
+extra configuration.
+
+Securities are MOEX TQBR shares (Sberbank, Gazprom, etc.) priced in roubles.
 """
 
 from __future__ import annotations
@@ -18,7 +21,7 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 
 BASE = "http://127.0.0.1:8000/api/v1"
-EMAIL = "demo@cryptovault.ru"
+EMAIL = "demo@riskvault.ru"
 PASSWORD = "super-secret-demo-12345"
 
 
@@ -69,64 +72,65 @@ def main() -> int:
         return 1
     access = tokens["access_token"]
 
-    # 3. Display currency = RUB
+    # 3. Display currency = RUB (TQBR is RUB-only)
     req(opener, "PATCH", "/users/me", token=access, body={"display_currency": "RUB"})
 
     # 4. Portfolio
     s, pf = req(opener, "POST", "/portfolios", token=access, body={
-        "name": "Основной", "description": "Демо-портфель",
+        "name": "Основной", "description": "Демо-портфель на российских акциях",
     })
     if not ok("create portfolio", s, expected=(201,)):
         return 1
     pid = pf["id"]
 
-    # 5. Transactions (spread across last 200 days at roughly realistic prices)
+    # 5. Transactions — 7 blue-chip Russian shares with realistic purchase prices.
+    # Prices below are ROUBLES per share at the dates indicated.
     now = datetime.now(timezone.utc)
     plan = [
-        # coin_id, symbol, name, tx_type, qty, price_rub, days_ago
-        ("bitcoin",  "BTC",  "Bitcoin",   "BUY", 0.15,      5_600_000,  -200),
-        ("bitcoin",  "BTC",  "Bitcoin",   "BUY", 0.05,      6_800_000,   -30),
-        ("ethereum", "ETH",  "Ethereum",  "BUY", 2.5,         180_000,  -150),
-        ("ethereum", "ETH",  "Ethereum",  "BUY", 1.0,         220_000,   -15),
-        ("solana",   "SOL",  "Solana",    "BUY", 30,           12_500,   -90),
-        ("tether",   "USDT", "Tether",    "BUY", 50_000,           94,  -120),
-        ("cardano",  "ADA",  "Cardano",   "BUY", 5_000,            42,   -60),
+        # ticker,  name,                       tx_type, qty,     price_rub, days_ago
+        ("SBER",   "Сбербанк",                 "BUY",   200,         260.0,  -200),
+        ("SBER",   "Сбербанк",                 "BUY",   100,         310.0,   -30),
+        ("GAZP",   "Газпром",                  "BUY",   500,         138.0,  -180),
+        ("LKOH",   "ЛУКОЙЛ",                   "BUY",     5,        7100.0,  -150),
+        ("GMKN",   "ГМК Норильский никель",    "BUY",    20,        14500.0,  -90),
+        ("ROSN",   "Роснефть",                 "BUY",    50,         540.0,   -60),
+        ("YNDX",   "Яндекс",                   "BUY",    10,        4200.0,  -120),
     ]
-    for coin_id, symbol, name, tx_type, qty, price, days_ago in plan:
+    for ticker, name, tx_type, qty, price, days_ago in plan:
         s, _ = req(opener, "POST", f"/portfolios/{pid}/transactions", token=access, body={
-            "coin_id": coin_id, "symbol": symbol, "name": name,
+            "ticker": ticker, "name": name,
             "tx_type": tx_type, "quantity": qty, "price": price,
             "executed_at": (now + timedelta(days=days_ago)).isoformat(),
         })
-        ok(f"tx {symbol} {tx_type} {qty}", s, expected=(201,))
+        ok(f"tx {ticker} {tx_type} {qty}", s, expected=(201,))
 
-    # 6. Watchlist
-    for coin_id, symbol, name in [
-        ("ripple",      "XRP",  "XRP"),
-        ("binancecoin", "BNB",  "BNB"),
-        ("dogecoin",    "DOGE", "Dogecoin"),
+    # 6. Watchlist — другие интересные тикеры IMOEX
+    for ticker, name in [
+        ("MGNT",  "Магнит"),
+        ("MTSS",  "МТС"),
+        ("VTBR",  "ВТБ"),
+        ("SBERP", "Сбербанк-преф"),
     ]:
         s, _ = req(opener, "POST", "/watchlist", token=access, body={
-            "coin_id": coin_id, "symbol": symbol, "name": name,
+            "ticker": ticker, "name": name,
         })
-        ok(f"watch {symbol}", s, expected=(201, 409))
+        ok(f"watch {ticker}", s, expected=(201, 409))
 
     # 7. Alerts in RUB
-    for coin_id, symbol, name, cond, price in [
-        ("bitcoin",  "BTC", "Bitcoin",  "ABOVE", 8_500_000),
-        ("ethereum", "ETH", "Ethereum", "BELOW",   150_000),
-        ("solana",   "SOL", "Solana",   "ABOVE",    20_000),
+    for ticker, name, cond, price in [
+        ("SBER",  "Сбербанк",  "ABOVE",   350.0),
+        ("GAZP",  "Газпром",   "BELOW",   120.0),
+        ("LKOH",  "ЛУКОЙЛ",    "ABOVE",  8500.0),
     ]:
         s, _ = req(opener, "POST", "/alerts", token=access, body={
-            "coin_id": coin_id, "symbol": symbol, "name": name,
+            "ticker": ticker, "name": name,
             "condition": cond, "threshold_price": price,
-            "threshold_currency": "rub",
         })
-        ok(f"alert {symbol} {cond}", s, expected=(201,))
+        ok(f"alert {ticker} {cond}", s, expected=(201,))
 
     print()
     print("Done.")
-    print(f"  Login: {BASE.replace('/api/v1', '')}/login")
+    print(f"  Login: http://127.0.0.1:5173/login")
     print(f"  Email: {EMAIL}")
     print(f"  Pass:  {PASSWORD}")
     return 0

@@ -57,7 +57,7 @@ shell-api:
 	docker compose exec api bash
 
 shell-db:
-	docker compose exec postgres psql -U crypto -d crypto_platform
+	docker compose exec postgres psql -U riskvault -d riskvault
 
 test:
 	docker compose exec api pytest -q

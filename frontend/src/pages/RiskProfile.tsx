@@ -14,21 +14,21 @@ const PROFILE_LABEL: Record<ProfileType, { title: string; tone: string; copy: st
     tone: 'text-up bg-up/10 border-up/30',
     copy:
       'Приоритет — сохранение покупательной способности. Платформа будет ' +
-      'предлагать структуру с упором на стейблкоины и крупнейшие криптоактивы.',
+      'предлагать структуру с упором на менее волатильные российские бумаги.',
   },
   MODERATE: {
     title: 'Сбалансированный',
-    tone: 'text-brand-200 bg-brand-500/10 border-brand-500/30',
+    tone: 'text-brand-700 bg-brand-500/10 border-brand-500/30',
     copy:
       'Готовность к умеренной волатильности ради роста. Структура: смесь ' +
-      'стейблкоинов, blue-chip и средне-капитализированных активов.',
+      'более устойчивых акций и бумаг со средним уровнем риска.',
   },
   AGGRESSIVE: {
     title: 'Агрессивный',
     tone: 'text-down bg-down/10 border-down/30',
     copy:
       'Высокая толерантность к просадкам и опыт работы с волатильными ' +
-      'активами. Структура смещена в сторону mid-cap и high-risk сегмента.',
+      'активами. Структура может включать большую долю высоковолатильных акций.',
   },
 };
 
@@ -48,6 +48,7 @@ export default function RiskProfilePage() {
 
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [showResult, setShowResult] = useState(false);
+  const [isRetaking, setIsRetaking] = useState(false);
 
   // If we already have a profile, pre-populate the answer state.
   useEffect(() => {
@@ -58,6 +59,7 @@ export default function RiskProfilePage() {
     mutationFn: (a: Record<string, number>) => submitProfile(a),
     onSuccess: (data) => {
       qc.setQueryData(['risk-profile', 'me'], data.profile);
+      setIsRetaking(false);
       setShowResult(true);
     },
   });
@@ -67,13 +69,17 @@ export default function RiskProfilePage() {
     questions.length > 0 &&
     questions.every((q) => typeof answers[q.id] === 'number');
 
-  const showExisting = profileQ.data && !showResult && !submitMut.data;
+  const showSubmittedResult = Boolean(submitMut.data && showResult && !isRetaking);
+  const showExisting = Boolean(
+    profileQ.data && !showSubmittedResult && !isRetaking,
+  );
+  const showForm = isRetaking || (!showExisting && !showSubmittedResult);
 
   return (
     <div className="space-y-6 max-w-4xl">
       <div>
         <h1 className="text-2xl font-semibold">Ваш риск-профиль</h1>
-        <p className="text-slate-400 text-sm">
+        <p className="text-slate-500 text-sm">
           Тест из {questions.length || '7'} вопросов, адаптированный из методики
           тестирования неквалифицированных инвесторов Банка России (Положение
           № 706-П, ст. 3.1 ФЗ № 39-ФЗ). Ваш ответ нигде не публикуется и
@@ -85,13 +91,17 @@ export default function RiskProfilePage() {
         <ResultCard
           profile_type={profileQ.data.profile_type}
           score={profileQ.data.score}
-          max_score={39}
+          max_score={38}
           completed_at={profileQ.data.completed_at}
-          onRetake={() => setShowResult(false)}
+          onRetake={() => {
+            submitMut.reset();
+            setShowResult(false);
+            setIsRetaking(true);
+          }}
         />
       )}
 
-      {submitMut.data && (
+      {showSubmittedResult && submitMut.data && (
         <ResultCard
           profile_type={submitMut.data.profile.profile_type}
           score={submitMut.data.score}
@@ -99,17 +109,18 @@ export default function RiskProfilePage() {
           completed_at={submitMut.data.profile.completed_at}
           onRetake={() => {
             setShowResult(false);
+            setIsRetaking(true);
             submitMut.reset();
           }}
         />
       )}
 
-      {!showExisting && (
+      {showForm && (
         <div className="space-y-4">
           {questions.map((q, idx) => (
             <div key={q.id} className="card space-y-3">
               <div className="flex items-baseline gap-2">
-                <span className="text-brand-300 font-mono text-sm">{idx + 1}.</span>
+                <span className="text-brand-700 font-mono text-sm">{idx + 1}.</span>
                 <h3 className="font-semibold">{q.text}</h3>
               </div>
               <div className="space-y-2">
@@ -118,10 +129,10 @@ export default function RiskProfilePage() {
                   return (
                     <label
                       key={oi}
-                      className={`flex items-center gap-3 px-3 py-2 rounded-xl cursor-pointer border transition ${
+                      className={`flex items-center gap-3 px-3 py-2 rounded-md cursor-pointer border transition ${
                         checked
                           ? 'border-brand-500/60 bg-brand-500/10'
-                          : 'border-surface-300/40 hover:bg-surface-200/40'
+                          : 'border-slate-200/40 hover:bg-slate-100/40'
                       }`}
                     >
                       <input
@@ -142,7 +153,7 @@ export default function RiskProfilePage() {
           ))}
 
           <div className="flex items-center justify-between gap-4 sticky bottom-2">
-            <div className="text-sm text-slate-400">
+            <div className="text-sm text-slate-500">
               Отвечено: {Object.keys(answers).length} / {questions.length}
             </div>
             <button
@@ -184,13 +195,13 @@ function ResultCard({
     <div className={`card space-y-3 border ${meta.tone}`}>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <div className="text-xs uppercase tracking-wider text-slate-400">
+          <div className="text-xs uppercase tracking-wider text-slate-500">
             Ваш профиль
           </div>
           <h2 className="text-2xl font-bold">{meta.title}</h2>
         </div>
         <div className="text-right">
-          <div className="text-xs uppercase tracking-wider text-slate-400">
+          <div className="text-xs uppercase tracking-wider text-slate-500">
             Балл
           </div>
           <div className="text-2xl font-mono">

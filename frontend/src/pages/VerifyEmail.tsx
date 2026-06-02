@@ -55,15 +55,15 @@ export default function VerifyEmail() {
         <h1 className="text-xl font-semibold mb-2">Подтверждение email</h1>
         <p
           className={
-            status === 'success' ? 'text-up' : status === 'error' ? 'text-down' : 'text-slate-300'
+            status === 'success' ? 'text-up' : status === 'error' ? 'text-down' : 'text-slate-700'
           }
         >
           {message}
         </p>
 
         {status === 'error' && (
-          <div className="mt-6 border-t border-surface-300/40 pt-4 text-left">
-            <p className="text-sm text-slate-400 mb-3">
+          <div className="mt-6 border-t border-slate-200/40 pt-4 text-left">
+            <p className="text-sm text-slate-500 mb-3">
               Попробуйте запросить новое письмо:
             </p>
             {!resendSent ? (
@@ -90,7 +90,7 @@ export default function VerifyEmail() {
         <div className="mt-6">
           <Link
             to={authed ? '/dashboard' : '/login'}
-            className="text-brand-300 hover:text-brand-200"
+            className="text-brand-700 hover:text-brand-700"
           >
             {authed ? 'В Dashboard →' : 'Войти →'}
           </Link>

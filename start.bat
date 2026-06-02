@@ -1,6 +1,6 @@
 @echo off
 rem =====================================================================
-rem  CryptoVault — one-click launcher for Windows
+rem  RiskVault — one-click launcher for Windows
 rem
 rem  Starts the FastAPI backend and the Vite frontend in separate console
 rem  windows, then opens the app in the default browser.
@@ -14,7 +14,7 @@ cd /d "%~dp0"
 
 echo.
 echo ======================================================================
-echo   CryptoVault - starting local stack
+echo   RiskVault - starting local stack
 echo ======================================================================
 echo.
 
@@ -73,13 +73,13 @@ rem --- Start services in separate windows ----------------------------------
 
 echo.
 echo Launching backend  (http://127.0.0.1:%PORT_BACKEND% , Swagger: /docs^) ...
-start "CryptoVault Backend" cmd /k "cd /d %~dp0backend && python -m uvicorn app.main:app --host 127.0.0.1 --port %PORT_BACKEND%"
+start "RiskVault Backend" cmd /k "cd /d %~dp0backend && python -m uvicorn app.main:app --host 127.0.0.1 --port %PORT_BACKEND%"
 
 rem wait a moment so the backend banner appears first
 timeout /t 2 /nobreak >nul
 
 echo Launching frontend (http://127.0.0.1:%PORT_FRONTEND% ^) ...
-start "CryptoVault Frontend" cmd /k "cd /d %~dp0frontend && npm run dev -- --host 127.0.0.1 --port %PORT_FRONTEND% --strictPort"
+start "RiskVault Frontend" cmd /k "cd /d %~dp0frontend && npm run dev -- --host 127.0.0.1 --port %PORT_FRONTEND% --strictPort"
 
 rem --- Wait for frontend then open browser ---------------------------------
 
@@ -103,13 +103,13 @@ start "" "http://127.0.0.1:%PORT_FRONTEND%/"
 
 echo.
 echo ======================================================================
-echo   CryptoVault is running.
+echo   RiskVault is running.
 echo
 echo   Frontend: http://127.0.0.1:%PORT_FRONTEND%/
 echo   Backend:  http://127.0.0.1:%PORT_BACKEND%/
 echo   Swagger:  http://127.0.0.1:%PORT_BACKEND%/docs
 echo
-echo   To stop:  run stop.bat  or close the two "CryptoVault ..." console windows.
+echo   To stop:  run stop.bat  or close the two "RiskVault ..." console windows.
 echo ======================================================================
 echo.
 pause

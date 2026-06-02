@@ -7,12 +7,10 @@ export async function listAlerts(): Promise<Alert[]> {
 }
 
 export async function createAlert(payload: {
-  coin_id: string;
-  symbol: string;
+  ticker: string;
   name: string;
   condition: AlertCondition;
   threshold_price: number;
-  threshold_currency?: string;
 }): Promise<Alert> {
   const { data } = await api.post<Alert>('/alerts', payload);
   return data;

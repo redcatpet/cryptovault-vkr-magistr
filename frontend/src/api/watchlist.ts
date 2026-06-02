@@ -6,7 +6,7 @@ export async function listWatchlist(): Promise<WatchlistItem[]> {
   return data;
 }
 
-export async function addToWatchlist(payload: { coin_id: string; symbol: string; name: string }): Promise<WatchlistItem> {
+export async function addToWatchlist(payload: { ticker: string; name: string }): Promise<WatchlistItem> {
   const { data } = await api.post<WatchlistItem>('/watchlist', payload);
   return data;
 }

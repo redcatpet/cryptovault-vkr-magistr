@@ -1,12 +1,12 @@
 @echo off
 rem =====================================================================
-rem  CryptoVault — reset demo data
+rem  RiskVault — reset demo data
 rem
 rem  Wipes the local SQLite DB and re-creates a demo account:
-rem   email:    demo@cryptovault.ru
+rem   email:    demo@riskvault.ru
 rem   password: super-secret-demo-12345
-rem  with a portfolio containing BTC, ETH, SOL, USDT, ADA
-rem  plus a watchlist and three price alerts.
+rem  with a portfolio containing Russian MOEX shares plus a watchlist
+rem  and three price alerts.
 rem
 rem  Requires the backend to be RUNNING (start.bat).
 rem =====================================================================
@@ -15,7 +15,7 @@ cd /d "%~dp0"
 
 echo.
 echo ======================================================================
-echo   Resetting CryptoVault demo data
+echo   Resetting RiskVault demo data
 echo ======================================================================
 echo.
 
@@ -42,7 +42,7 @@ echo [ OK ] dev.db wiped.
 rem Relaunch backend
 echo.
 echo [step] Relaunching backend ...
-start "CryptoVault Backend" cmd /k "cd /d %~dp0backend && python -m uvicorn app.main:app --host 127.0.0.1 --port 8000"
+start "RiskVault Backend" cmd /k "cd /d %~dp0backend && python -m uvicorn app.main:app --host 127.0.0.1 --port 8000"
 
 rem Wait for readiness
 set /a tries=0
@@ -73,7 +73,7 @@ echo ======================================================================
 echo   Demo data ready.
 echo
 echo   Login at http://127.0.0.1:5173/login
-echo     email:    demo@cryptovault.ru
+echo     email:    demo@riskvault.ru
 echo     password: super-secret-demo-12345
 echo ======================================================================
 echo.

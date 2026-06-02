@@ -28,7 +28,7 @@ def upgrade() -> None:
         sa.Column("hashed_password", sa.String(length=255), nullable=False),
         sa.Column("is_active", sa.Boolean(), nullable=False, server_default=sa.true()),
         sa.Column("is_superuser", sa.Boolean(), nullable=False, server_default=sa.false()),
-        sa.Column("display_currency", sa.String(length=8), nullable=False, server_default="USD"),
+        sa.Column("display_currency", sa.String(length=8), nullable=False, server_default="RUB"),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
     )
@@ -49,18 +49,17 @@ def upgrade() -> None:
         "holdings",
         sa.Column("id", sa.Integer(), primary_key=True, autoincrement=True),
         sa.Column("portfolio_id", sa.Integer(), sa.ForeignKey("portfolios.id", ondelete="CASCADE"), nullable=False),
-        sa.Column("coin_id", sa.String(length=64), nullable=False),
-        sa.Column("symbol", sa.String(length=32), nullable=False),
+        sa.Column("ticker", sa.String(length=32), nullable=False),
         sa.Column("name", sa.String(length=128), nullable=False),
         sa.Column("quantity", sa.Numeric(28, 10), nullable=False, server_default="0"),
         sa.Column("avg_buy_price", sa.Numeric(28, 10), nullable=False, server_default="0"),
         sa.Column("total_cost", sa.Numeric(28, 10), nullable=False, server_default="0"),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
-        sa.UniqueConstraint("portfolio_id", "coin_id", name="uq_holding_portfolio_coin"),
+        sa.UniqueConstraint("portfolio_id", "ticker", name="uq_holding_portfolio_ticker"),
     )
     op.create_index("ix_holdings_portfolio_id", "holdings", ["portfolio_id"])
-    op.create_index("ix_holdings_coin_id", "holdings", ["coin_id"])
+    op.create_index("ix_holdings_ticker", "holdings", ["ticker"])
 
     transaction_type = sa.Enum(
         "BUY", "SELL", "TRANSFER_IN", "TRANSFER_OUT", name="transaction_type"
@@ -70,8 +69,7 @@ def upgrade() -> None:
         "transactions",
         sa.Column("id", sa.Integer(), primary_key=True, autoincrement=True),
         sa.Column("portfolio_id", sa.Integer(), sa.ForeignKey("portfolios.id", ondelete="CASCADE"), nullable=False),
-        sa.Column("coin_id", sa.String(length=64), nullable=False),
-        sa.Column("symbol", sa.String(length=32), nullable=False),
+        sa.Column("ticker", sa.String(length=32), nullable=False),
         sa.Column("name", sa.String(length=128), nullable=False),
         sa.Column("tx_type", transaction_type, nullable=False),
         sa.Column("quantity", sa.Numeric(28, 10), nullable=False),
@@ -83,7 +81,7 @@ def upgrade() -> None:
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
     )
     op.create_index("ix_transactions_portfolio_id", "transactions", ["portfolio_id"])
-    op.create_index("ix_transactions_coin_id", "transactions", ["coin_id"])
+    op.create_index("ix_transactions_ticker", "transactions", ["ticker"])
 
     alert_condition = sa.Enum("ABOVE", "BELOW", name="alert_condition")
     alert_status = sa.Enum("ACTIVE", "TRIGGERED", "DISMISSED", "DISABLED", name="alert_status")
@@ -92,8 +90,7 @@ def upgrade() -> None:
         "alerts",
         sa.Column("id", sa.Integer(), primary_key=True, autoincrement=True),
         sa.Column("user_id", sa.Integer(), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
-        sa.Column("coin_id", sa.String(length=64), nullable=False),
-        sa.Column("symbol", sa.String(length=32), nullable=False),
+        sa.Column("ticker", sa.String(length=32), nullable=False),
         sa.Column("name", sa.String(length=128), nullable=False),
         sa.Column("condition", alert_condition, nullable=False),
         sa.Column("threshold_price", sa.Numeric(28, 10), nullable=False),
@@ -105,42 +102,41 @@ def upgrade() -> None:
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
     )
     op.create_index("ix_alerts_user_id", "alerts", ["user_id"])
-    op.create_index("ix_alerts_coin_id", "alerts", ["coin_id"])
+    op.create_index("ix_alerts_ticker", "alerts", ["ticker"])
     op.create_index("ix_alerts_status", "alerts", ["status"])
 
     op.create_table(
         "watchlist_items",
         sa.Column("id", sa.Integer(), primary_key=True, autoincrement=True),
         sa.Column("user_id", sa.Integer(), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
-        sa.Column("coin_id", sa.String(length=64), nullable=False),
-        sa.Column("symbol", sa.String(length=32), nullable=False),
+        sa.Column("ticker", sa.String(length=32), nullable=False),
         sa.Column("name", sa.String(length=128), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
-        sa.UniqueConstraint("user_id", "coin_id", name="uq_watchlist_user_coin"),
+        sa.UniqueConstraint("user_id", "ticker", name="uq_watchlist_user_ticker"),
     )
     op.create_index("ix_watchlist_items_user_id", "watchlist_items", ["user_id"])
-    op.create_index("ix_watchlist_items_coin_id", "watchlist_items", ["coin_id"])
+    op.create_index("ix_watchlist_items_ticker", "watchlist_items", ["ticker"])
 
 
 def downgrade() -> None:
-    op.drop_index("ix_watchlist_items_coin_id", table_name="watchlist_items")
+    op.drop_index("ix_watchlist_items_ticker", table_name="watchlist_items")
     op.drop_index("ix_watchlist_items_user_id", table_name="watchlist_items")
     op.drop_table("watchlist_items")
 
     op.drop_index("ix_alerts_status", table_name="alerts")
-    op.drop_index("ix_alerts_coin_id", table_name="alerts")
+    op.drop_index("ix_alerts_ticker", table_name="alerts")
     op.drop_index("ix_alerts_user_id", table_name="alerts")
     op.drop_table("alerts")
     sa.Enum(name="alert_status").drop(op.get_bind(), checkfirst=True)
     sa.Enum(name="alert_condition").drop(op.get_bind(), checkfirst=True)
 
-    op.drop_index("ix_transactions_coin_id", table_name="transactions")
+    op.drop_index("ix_transactions_ticker", table_name="transactions")
     op.drop_index("ix_transactions_portfolio_id", table_name="transactions")
     op.drop_table("transactions")
     sa.Enum(name="transaction_type").drop(op.get_bind(), checkfirst=True)
 
-    op.drop_index("ix_holdings_coin_id", table_name="holdings")
+    op.drop_index("ix_holdings_ticker", table_name="holdings")
     op.drop_index("ix_holdings_portfolio_id", table_name="holdings")
     op.drop_table("holdings")
 

@@ -37,8 +37,7 @@ export async function listTransactions(portfolioId: number): Promise<Transaction
 }
 
 export interface CreateTxPayload {
-  coin_id: string;
-  symbol: string;
+  ticker: string;
   name: string;
   tx_type: TransactionType;
   quantity: number;

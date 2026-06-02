@@ -15,6 +15,7 @@ from app.db.base import Base
 from app.db.redis import close_redis, init_redis
 from app.db.session import engine
 from app import models  # noqa: F401 — registers models on Base.metadata
+from app.integrations.moex import close_moex
 from app.workers.scheduler import start_scheduler, stop_scheduler
 
 configure_logging(debug=settings.app_debug)
@@ -36,6 +37,7 @@ async def lifespan(app: FastAPI):
         yield
     finally:
         stop_scheduler()
+        await close_moex()
         await close_redis()
         await engine.dispose()
         logger.info("shutdown")
@@ -45,9 +47,11 @@ app = FastAPI(
     title=settings.app_name,
     version="0.1.0",
     description=(
-        "REST API of the B2C cryptocurrency asset management platform. "
-        "Provides authentication, portfolio and transaction management, market data "
-        "(via CoinGecko), portfolio analytics, price alerts and watchlists."
+        "REST API of the RiskVault B2C financial-asset management platform. "
+        "Provides authentication, portfolio and transaction management, "
+        "market data (via Moscow Exchange ISS), portfolio analytics, "
+        "risk-grouping of securities by annualised volatility, "
+        "risk-oriented portfolio recommendations, price alerts and watchlists."
     ),
     openapi_url=f"{settings.api_v1_prefix}/openapi.json",
     docs_url="/docs",

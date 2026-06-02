@@ -31,7 +31,7 @@ export default function ForgotPassword() {
     <div className="min-h-screen flex items-center justify-center p-4">
       <div className="w-full max-w-md card">
         <h1 className="text-2xl font-semibold text-center mb-2">Сброс пароля</h1>
-        <p className="text-sm text-slate-400 text-center mb-6">
+        <p className="text-sm text-slate-500 text-center mb-6">
           Введите ваш email — мы пришлём ссылку для сброса пароля.
         </p>
 
@@ -60,13 +60,13 @@ export default function ForgotPassword() {
               (срок действия — 1 час).
             </div>
             {devLink && (
-              <div className="card bg-surface-200/60 border-brand-500/40">
-                <div className="text-xs text-slate-400 uppercase tracking-wider mb-2">
+              <div className="card bg-slate-100/60 border-brand-500/40">
+                <div className="text-xs text-slate-500 uppercase tracking-wider mb-2">
                   Dev-режим — письмо в outbox
                 </div>
                 <a
                   href={devLink}
-                  className="text-brand-300 break-all hover:text-brand-200 underline"
+                  className="text-brand-700 break-all hover:text-brand-700 underline"
                 >
                   {devLink}
                 </a>
@@ -76,7 +76,7 @@ export default function ForgotPassword() {
         )}
 
         <div className="mt-6 text-center text-sm">
-          <Link to="/login" className="text-slate-400 hover:text-slate-200">
+          <Link to="/login" className="text-slate-500 hover:text-slate-800">
             ← Назад ко входу
           </Link>
         </div>

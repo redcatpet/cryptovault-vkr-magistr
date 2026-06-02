@@ -1,3 +1,3 @@
-"""Crypto Asset Management Platform — backend package."""
+"""RiskVault financial asset management backend package."""
 
 __version__ = "0.1.0"

@@ -62,8 +62,8 @@ export default function Register() {
     <div className="min-h-screen flex items-center justify-center p-4">
       <div className="w-full max-w-md card">
         <h1 className="text-2xl font-semibold text-center mb-2">Регистрация</h1>
-        <p className="text-sm text-slate-400 text-center mb-6">
-          Создайте аккаунт, чтобы управлять портфелем криптоактивов
+        <p className="text-sm text-slate-500 text-center mb-6">
+          Создайте аккаунт, чтобы управлять портфелем финансовый активов
         </p>
         <form onSubmit={onSubmit} className="space-y-4">
           <div>
@@ -100,9 +100,9 @@ export default function Register() {
             {loading ? 'Создаём...' : 'Создать аккаунт'}
           </button>
         </form>
-        <div className="mt-4 text-sm text-center text-slate-400">
+        <div className="mt-4 text-sm text-center text-slate-500">
           Уже есть аккаунт?{' '}
-          <Link to="/login" className="text-brand-300 hover:text-brand-200">
+          <Link to="/login" className="text-brand-700 hover:text-brand-700">
             Войти
           </Link>
         </div>

@@ -93,17 +93,17 @@ export default function TwoFactorSection() {
             {isOn ? (
               <span className="text-xs px-2 py-0.5 rounded-full bg-up/20 text-up">включена</span>
             ) : (
-              <span className="text-xs px-2 py-0.5 rounded-full bg-slate-600/30 text-slate-300">
+              <span className="text-xs px-2 py-0.5 rounded-full bg-slate-600/30 text-slate-700">
                 выключена
               </span>
             )}
           </h2>
-          <p className="text-sm text-slate-400 mt-1">
+          <p className="text-sm text-slate-500 mt-1">
             Защитите аккаунт с помощью одноразовых 6-значных кодов из приложения-аутентификатора
             (Google Authenticator, Яндекс.Ключ, 1Password, Authy).
           </p>
           {isOn && (
-            <p className="text-xs text-slate-400 mt-2">
+            <p className="text-xs text-slate-500 mt-2">
               Осталось резервных кодов: <span className="font-mono">{status?.recovery_codes_remaining}</span> из 10
             </p>
           )}
@@ -130,10 +130,10 @@ export default function TwoFactorSection() {
       </div>
 
       {user && !user.email_verified && !isOn && (
-        <div className="text-xs rounded-xl bg-yellow-500/10 border border-yellow-500/30 text-yellow-200 p-3 flex items-center justify-between">
+        <div className="text-xs rounded-sm border-l-2 border-l-down bg-neutral-50 border border-neutral-200 text-neutral-700 p-3 flex items-center justify-between">
           <span>Перед включением 2FA рекомендуется подтвердить email.</span>
           <button
-            className="underline hover:text-yellow-100"
+            className="underline hover:text-neutral-900"
             onClick={() => resendVerification(user.email)}
           >
             Отправить письмо повторно
@@ -143,15 +143,15 @@ export default function TwoFactorSection() {
 
       {/* ------------------------- Enrolling ------------------------- */}
       {mode === 'enrolling' && setupData && (
-        <div className="space-y-3 border-t border-surface-300/40 pt-4">
+        <div className="space-y-3 border-t border-slate-200/40 pt-4">
           <p className="text-sm">
             1. Отсканируйте QR-код в приложении-аутентификаторе или введите секрет вручную.
           </p>
           <div className="flex flex-col md:flex-row gap-4 items-center">
-            <img src={setupData.qr} alt="QR" className="w-44 h-44 rounded-xl bg-white p-2" />
+            <img src={setupData.qr} alt="QR" className="w-44 h-44 rounded-md bg-white p-2" />
             <div className="flex-1 w-full">
-              <div className="text-xs text-slate-400 mb-1">Секрет (ручной ввод)</div>
-              <div className="font-mono text-sm bg-surface-200/60 rounded-lg px-3 py-2 break-all select-all">
+              <div className="text-xs text-slate-500 mb-1">Секрет (ручной ввод)</div>
+              <div className="font-mono text-sm bg-slate-100/60 rounded-lg px-3 py-2 break-all select-all">
                 {setupData.secret}
               </div>
             </div>
@@ -184,15 +184,15 @@ export default function TwoFactorSection() {
 
       {/* ------------------------- Recovery codes ------------------------- */}
       {recoveryCodes && (
-        <div className="space-y-3 border-t border-surface-300/40 pt-4">
-          <div className="rounded-xl bg-yellow-500/10 border border-yellow-500/30 p-3 text-sm text-yellow-200">
-            🔑 Сохраните эти резервные коды в надёжном месте. Каждый код можно использовать только
+        <div className="space-y-3 border-t border-slate-200/40 pt-4">
+          <div className="rounded-sm border-l-2 border-l-down bg-neutral-50 border border-neutral-200 p-3 text-sm text-neutral-700">
+            Сохраните эти резервные коды в надёжном месте. Каждый код можно использовать только
             один раз, вместо кода из приложения — например, если потеряете телефон.
-            <strong className="block mt-1">Это единственный раз, когда они показываются.</strong>
+            <strong className="block mt-1 text-neutral-900">Это единственный раз, когда они показываются.</strong>
           </div>
           <div className="grid grid-cols-2 gap-2 font-mono text-sm">
             {recoveryCodes.map((c) => (
-              <div key={c} className="bg-surface-200/60 rounded-lg px-3 py-2 select-all">
+              <div key={c} className="bg-slate-100/60 rounded-lg px-3 py-2 select-all">
                 {c}
               </div>
             ))}
@@ -222,8 +222,8 @@ export default function TwoFactorSection() {
 
       {/* ------------------------- Disable ------------------------- */}
       {mode === 'disable' && (
-        <div className="space-y-3 border-t border-surface-300/40 pt-4">
-          <p className="text-sm text-slate-300">
+        <div className="space-y-3 border-t border-slate-200/40 pt-4">
+          <p className="text-sm text-slate-700">
             Введите текущий пароль и код из приложения (или резервный код), чтобы отключить 2FA.
           </p>
           <input
@@ -257,8 +257,8 @@ export default function TwoFactorSection() {
 
       {/* ------------------------- Regenerate ------------------------- */}
       {mode === 'regen' && (
-        <div className="space-y-3 border-t border-surface-300/40 pt-4">
-          <p className="text-sm text-slate-300">
+        <div className="space-y-3 border-t border-slate-200/40 pt-4">
+          <p className="text-sm text-slate-700">
             Введите пароль и текущий код TOTP, чтобы получить новые резервные коды.
             Старые коды будут немедленно аннулированы.
           </p>

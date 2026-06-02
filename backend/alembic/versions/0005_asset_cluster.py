@@ -1,4 +1,4 @@
-"""Asset cluster table.
+"""Asset risk-group table.
 
 Revision ID: 0005_asset_cluster
 Revises: 0004_risk_profile
@@ -21,13 +21,11 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     op.create_table(
-        "asset_clusters",
-        sa.Column("coin_id", sa.String(length=64), primary_key=True),
-        sa.Column("cluster_id", sa.Integer(), nullable=False),
-        sa.Column("cluster_label", sa.String(length=32), nullable=False),
-        sa.Column("volatility_30d", sa.Float(), nullable=False),
-        sa.Column("market_cap_log", sa.Float(), nullable=False),
-        sa.Column("btc_correlation", sa.Float(), nullable=False),
+        "asset_risk_groups",
+        sa.Column("ticker", sa.String(length=32), primary_key=True),
+        sa.Column("risk_group", sa.String(length=8), nullable=False),
+        sa.Column("volatility_annualised", sa.Float(), nullable=False),
+        sa.Column("sample_size_days", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("updated_at_run", sa.DateTime(timezone=True), nullable=False),
         sa.Column(
             "created_at",
@@ -42,11 +40,9 @@ def upgrade() -> None:
             server_default=sa.func.now(),
         ),
     )
-    op.create_index("ix_asset_clusters_cluster_id", "asset_clusters", ["cluster_id"])
-    op.create_index("ix_asset_clusters_cluster_label", "asset_clusters", ["cluster_label"])
+    op.create_index("ix_asset_risk_groups_risk_group", "asset_risk_groups", ["risk_group"])
 
 
 def downgrade() -> None:
-    op.drop_index("ix_asset_clusters_cluster_label", table_name="asset_clusters")
-    op.drop_index("ix_asset_clusters_cluster_id", table_name="asset_clusters")
-    op.drop_table("asset_clusters")
+    op.drop_index("ix_asset_risk_groups_risk_group", table_name="asset_risk_groups")
+    op.drop_table("asset_risk_groups")

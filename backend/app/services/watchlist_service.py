@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.integrations.coingecko import get_coingecko
+from app.integrations.moex import MoexError, get_moex
 from app.models.user import User
 from app.models.watchlist import WatchlistItem
 from app.schemas.watchlist import WatchlistAdd, WatchlistItemWithPrice
@@ -27,8 +27,7 @@ async def add_watchlist_item(
 ) -> WatchlistItem:
     item = WatchlistItem(
         user_id=user.id,
-        coin_id=payload.coin_id,
-        symbol=payload.symbol.upper(),
+        ticker=payload.ticker.upper(),
         name=payload.name,
     )
     db.add(item)
@@ -36,7 +35,9 @@ async def add_watchlist_item(
         await db.commit()
     except IntegrityError:
         await db.rollback()
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Coin already in watchlist")
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="Security already in watchlist"
+        )
     await db.refresh(item)
     return item
 
@@ -44,7 +45,9 @@ async def add_watchlist_item(
 async def remove_watchlist_item(db: AsyncSession, user: User, item_id: int) -> None:
     item = await db.get(WatchlistItem, item_id)
     if not item or item.user_id != user.id:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Watchlist item not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Watchlist item not found"
+        )
     await db.delete(item)
     await db.commit()
 
@@ -55,34 +58,31 @@ async def list_watchlist_with_prices(
     items = await list_watchlist(db, user)
     if not items:
         return []
-    coin_ids = [i.coin_id for i in items]
-    cg = get_coingecko()
+    tickers = [i.ticker for i in items]
+    cli = get_moex()
     try:
-        markets = await cg.list_coins_markets(
-            vs_currency=(user.display_currency or "usd").lower(),
-            per_page=len(coin_ids),
-            ids=coin_ids,
-            price_change_percentage="24h",
-        )
-    except Exception:
-        # External API unavailable (rate-limited / network) — degrade gracefully.
-        markets = []
-    index = {m["id"]: m for m in markets}
+        top = await cli.list_top_securities(limit=500)
+    except MoexError:
+        top = []
+    by_ticker = {r["ticker"]: r for r in top}
 
     out: list[WatchlistItemWithPrice] = []
     for item in items:
-        info = index.get(item.coin_id) or {}
+        info = by_ticker.get(item.ticker) or {}
+        last = info.get("price")
+        prev = info.get("prev_price")
+        change_pct = None
+        if last is not None and prev:
+            change_pct = (last - prev) / prev * 100
         out.append(
             WatchlistItemWithPrice(
                 id=item.id,
                 user_id=item.user_id,
-                coin_id=item.coin_id,
-                symbol=item.symbol,
+                ticker=item.ticker,
                 name=item.name,
                 created_at=item.created_at,
-                current_price=info.get("current_price"),
-                price_change_percentage_24h=info.get("price_change_percentage_24h"),
-                image=info.get("image"),
+                current_price=last,
+                price_change_percentage_24h=change_pct,
             )
         )
     return out

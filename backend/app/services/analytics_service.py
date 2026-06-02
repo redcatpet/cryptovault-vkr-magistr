@@ -1,7 +1,9 @@
 """Analytics service: compute returns, volatility, correlation, Sharpe, drawdown.
 
-The Sharpe we report uses risk-free rate = 0 (standard assumption for crypto
-analytics). With a non-zero rf, the formula is (mean_ret - rf) / daily_vol.
+Domain: securities of the Moscow Exchange (TQBR board, RUB).
+Volatility is annualised with 252 trading days per year (eq. 1.2 of the thesis).
+Sharpe is reported with risk-free rate = 0 as an aggregate informational
+metric; the thesis explicitly excludes Sharpe from the recommendation engine.
 """
 
 from __future__ import annotations
@@ -14,7 +16,7 @@ from typing import Iterable
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import get_logger
-from app.integrations.coingecko import get_coingecko
+from app.integrations.moex import MoexError, get_moex
 from app.models.user import User
 from app.schemas.analytics import (
     AllocationSlice,
@@ -27,8 +29,8 @@ from app.services import portfolio_service
 
 logger = get_logger(__name__)
 
-TRADING_DAYS_PER_YEAR = 365  # crypto trades 24/7
-RISK_FREE_RATE_DAILY = 0.0  # effectively zero for crypto portfolios
+TRADING_DAYS_PER_YEAR = 252
+RISK_FREE_RATE_DAILY = 0.0
 
 
 def _returns_from_prices(prices: list[float]) -> list[float]:
@@ -85,7 +87,7 @@ def _max_drawdown(prices: list[float]) -> float:
             dd = (peak - p) / peak
             if dd > max_dd:
                 max_dd = dd
-    return max_dd * 100  # percent
+    return max_dd * 100
 
 
 async def compute_analytics(
@@ -93,14 +95,12 @@ async def compute_analytics(
 ) -> PortfolioAnalytics:
     summary = await portfolio_service.build_summary(db, user, portfolio_id)
     holdings = summary.holdings
-    cg = get_coingecko()
-    currency = (user.display_currency or "usd").lower()
+    cli = get_moex()
 
     # --- Allocation slices ---
     allocations = [
         AllocationSlice(
-            coin_id=h.coin_id,
-            symbol=h.symbol,
+            ticker=h.ticker,
             name=h.name,
             market_value=h.market_value or 0.0,
             allocation_percent=h.allocation_percent or 0.0,
@@ -111,26 +111,31 @@ async def compute_analytics(
 
     # --- Per-asset historical analytics + portfolio value series ---
     per_asset: list[AssetPerformance] = []
-    price_series: dict[str, list[tuple[int, float]]] = {}
+    price_series: dict[str, list[tuple[str, float]]] = {}
 
     active_holdings = [h for h in holdings if h.quantity > 0]
 
     async def _fetch(h):
         try:
-            chart = await cg.get_market_chart(
-                coin_id=h.coin_id, days=window_days, vs_currency=currency,
-            )
-        except Exception as exc:
-            logger.debug("analytics.chart_fetch_failed", coin=h.coin_id, error=str(exc))
-            chart = {"prices": []}
-        return h, chart
+            candles = await cli.get_history_candles(h.ticker, days=window_days)
+        except MoexError as exc:
+            logger.debug("analytics.candles_failed", ticker=h.ticker, error=str(exc))
+            candles = []
+        return h, candles
 
-    fetched = await asyncio.gather(*[_fetch(h) for h in active_holdings]) if active_holdings else []
+    fetched = (
+        await asyncio.gather(*[_fetch(h) for h in active_holdings])
+        if active_holdings
+        else []
+    )
 
-    for h, chart in fetched:
-        prices_raw: list[list[float]] = chart.get("prices") or []
-        timed_prices = [(int(p[0]), float(p[1])) for p in prices_raw if p and len(p) >= 2]
-        price_series[h.coin_id] = timed_prices
+    for h, candles in fetched:
+        timed_prices = [
+            (str(c["date"]), float(c["close"]))
+            for c in candles
+            if c.get("close") and c.get("date")
+        ]
+        price_series[h.ticker] = timed_prices
 
         prices_only = [p[1] for p in timed_prices]
         if len(prices_only) >= 2:
@@ -140,7 +145,8 @@ async def compute_analytics(
             total_ret = (prices_only[-1] - prices_only[0]) / prices_only[0] * 100
             mean_ret = _mean(returns)
             sharpe = (
-                ((mean_ret - RISK_FREE_RATE_DAILY) / daily_vol) * math.sqrt(TRADING_DAYS_PER_YEAR)
+                ((mean_ret - RISK_FREE_RATE_DAILY) / daily_vol)
+                * math.sqrt(TRADING_DAYS_PER_YEAR)
                 if daily_vol > 0
                 else None
             )
@@ -153,8 +159,7 @@ async def compute_analytics(
 
         per_asset.append(
             AssetPerformance(
-                coin_id=h.coin_id,
-                symbol=h.symbol,
+                ticker=h.ticker,
                 name=h.name,
                 volatility=annualized_vol,
                 return_percent=total_ret,
@@ -164,58 +169,59 @@ async def compute_analytics(
         )
 
     # --- Correlation matrix (from aligned daily returns) ---
-    # Interpolate every asset onto the same timestamp grid (using the longest series).
+    # Align onto the same date grid (longest series wins as reference).
     if price_series:
-        # pick the coin with the most points as reference
-        ref_coin = max(price_series.items(), key=lambda kv: len(kv[1]))[0]
-        ref_times = [t for t, _ in price_series[ref_coin]]
+        ref_ticker = max(price_series.items(), key=lambda kv: len(kv[1]))[0]
+        ref_dates = [d for d, _ in price_series[ref_ticker]]
     else:
-        ref_times = []
+        ref_dates = []
 
-    def align(series: list[tuple[int, float]]) -> list[float]:
+    def align(series: list[tuple[str, float]]) -> list[float]:
         if not series:
             return []
-        i = 0
+        index = {d: p for d, p in series}
+        last = series[0][1]
         out = []
-        for t in ref_times:
-            while i + 1 < len(series) and series[i + 1][0] <= t:
-                i += 1
-            out.append(series[i][1])
+        for d in ref_dates:
+            if d in index:
+                last = index[d]
+            out.append(last)
         return out
 
     aligned_returns: dict[str, list[float]] = {}
-    for coin_id, ts in price_series.items():
+    for ticker, ts in price_series.items():
         aligned_prices = align(ts)
-        aligned_returns[coin_id] = _returns_from_prices(aligned_prices)
+        aligned_returns[ticker] = _returns_from_prices(aligned_prices)
 
     correlation: list[CorrelationCell] = []
-    coin_ids = list(aligned_returns.keys())
-    for i, a in enumerate(coin_ids):
-        for b in coin_ids[i:]:
+    tickers = list(aligned_returns.keys())
+    for i, a in enumerate(tickers):
+        for b in tickers[i:]:
             if a == b:
                 correlation.append(CorrelationCell(a=a, b=b, value=1.0))
             else:
                 corr = _pearson(aligned_returns[a], aligned_returns[b])
                 correlation.append(CorrelationCell(a=a, b=b, value=round(corr, 4)))
 
-    # --- Portfolio value time series (sum of qty * price_t across holdings) ---
+    # --- Portfolio value time series ---
     value_series: list[PerformancePoint] = []
-    if ref_times:
-        qty_by_coin = {h.coin_id: h.quantity for h in holdings if h.quantity > 0}
-        aligned_prices_by_coin = {
-            coin_id: align(series) for coin_id, series in price_series.items()
+    if ref_dates:
+        qty_by_ticker = {h.ticker: h.quantity for h in holdings if h.quantity > 0}
+        aligned_prices_by_ticker = {
+            ticker: align(series) for ticker, series in price_series.items()
         }
-        for idx, t_ms in enumerate(ref_times):
+        for idx, d in enumerate(ref_dates):
             total = 0.0
-            for coin_id, qty in qty_by_coin.items():
-                prices = aligned_prices_by_coin.get(coin_id) or []
+            for ticker, qty in qty_by_ticker.items():
+                prices = aligned_prices_by_ticker.get(ticker) or []
                 if idx < len(prices):
                     total += prices[idx] * qty
+            try:
+                ts = datetime.fromisoformat(d).replace(tzinfo=timezone.utc)
+            except Exception:
+                continue
             value_series.append(
-                PerformancePoint(
-                    timestamp=datetime.fromtimestamp(t_ms / 1000, tz=timezone.utc),
-                    value=round(total, 4),
-                )
+                PerformancePoint(timestamp=ts, value=round(total, 4))
             )
 
     return PortfolioAnalytics(

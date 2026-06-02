@@ -1,11 +1,11 @@
 @echo off
 rem =====================================================================
-rem  CryptoVault — stops backend (port 8000) and frontend (port 5173).
+rem  RiskVault — stops backend (port 8000) and frontend (port 5173).
 rem =====================================================================
 setlocal
 
 echo.
-echo Stopping CryptoVault services ...
+echo Stopping RiskVault services ...
 
 call :kill_port 8000 "Backend"
 call :kill_port 5173 "Frontend"

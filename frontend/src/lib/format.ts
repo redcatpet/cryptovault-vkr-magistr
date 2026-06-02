@@ -1,10 +1,10 @@
 // Module-level default currency — synced with the authenticated user's
 // `display_currency` at app boot (see `setDisplayCurrency` + Layout.tsx).
-let _defaultCurrency = 'USD';
+let _defaultCurrency = 'RUB';
 
 export function setDisplayCurrency(currency: string | null | undefined): void {
   if (currency && typeof currency === 'string') {
-    _defaultCurrency = currency.toUpperCase();
+    _defaultCurrency = 'RUB';
   }
 }
 
@@ -36,7 +36,7 @@ export function formatCurrency(
 
 export function formatNumber(value: number | null | undefined, digits = 4): string {
   if (value === null || value === undefined || Number.isNaN(value)) return '—';
-  return new Intl.NumberFormat('en-US', {
+  return new Intl.NumberFormat('ru-RU', {
     maximumFractionDigits: digits,
   }).format(value);
 }
@@ -48,8 +48,8 @@ export function formatPercent(value: number | null | undefined, digits = 2): str
 }
 
 export function pnlColor(value: number | null | undefined): string {
-  if (value === null || value === undefined) return 'text-slate-400';
+  if (value === null || value === undefined) return 'text-slate-500';
   if (value > 0) return 'text-up';
   if (value < 0) return 'text-down';
-  return 'text-slate-400';
+  return 'text-slate-500';
 }

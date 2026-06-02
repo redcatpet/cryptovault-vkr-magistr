@@ -1,5 +1,5 @@
 """Hardening v2: token_version, wider Numeric, encrypted totp_secret,
-threshold_currency on alerts, hashed challenge_id.
+hashed challenge_id.
 
 Revision ID: 0003_hardening_v2
 Revises: 0002_auth_hardening
@@ -29,10 +29,6 @@ def upgrade() -> None:
     op.drop_column("users", "totp_secret")
 
     # --- Alerts ---
-    op.add_column(
-        "alerts",
-        sa.Column("threshold_currency", sa.String(length=8), nullable=False, server_default="usd"),
-    )
     # Widen numeric precision on alert thresholds.
     with op.batch_alter_table("alerts") as batch:
         batch.alter_column("threshold_price", type_=sa.Numeric(36, 18))
@@ -68,8 +64,6 @@ def downgrade() -> None:
     with op.batch_alter_table("alerts") as batch:
         batch.alter_column("triggered_price", type_=sa.Numeric(28, 10))
         batch.alter_column("threshold_price", type_=sa.Numeric(28, 10))
-    op.drop_column("alerts", "threshold_currency")
-
     op.add_column("users", sa.Column("totp_secret", sa.String(length=64), nullable=True))
     op.drop_column("users", "totp_secret_encrypted")
     op.drop_column("users", "token_version")

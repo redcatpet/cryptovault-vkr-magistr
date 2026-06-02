@@ -110,18 +110,18 @@ def _default_html(body: str, link: str | None) -> str:
             f'<a href="{html.escape(link)}" '
             f'style="background:#2763e3;color:#fff;padding:12px 22px;'
             f'border-radius:10px;text-decoration:none;display:inline-block;font-weight:600">'
-            f'Открыть CryptoVault</a></p>'
+            f'Открыть RiskVault</a></p>'
         )
     return (
         '<!DOCTYPE html><html><body style="font-family:Arial,sans-serif;'
         'background:#f5f7fa;padding:24px;color:#1f2937">'
         '<div style="max-width:560px;margin:0 auto;background:#fff;'
         'border-radius:12px;padding:28px;box-shadow:0 2px 12px rgba(0,0,0,0.05)">'
-        '<h2 style="margin-top:0">CryptoVault</h2>'
+        '<h2 style="margin-top:0">RiskVault</h2>'
         f'<div style="font-size:14px;line-height:1.6">{escaped_body}</div>'
         f'{cta}'
         '<p style="font-size:12px;color:#6b7280;margin-top:32px">'
-        'Платформа управления криптовалютными активами</p>'
+        'Платформа управления финансовыми активами</p>'
         '</div></body></html>'
     )
 
@@ -136,7 +136,7 @@ def _build_body(greeting: str, action_text: str, link: str, expiry_text: str) ->
         f"{link}\n\n"
         f"{expiry_text}\n\n"
         "Если вы не запрашивали это действие, просто проигнорируйте письмо.\n\n"
-        "— Команда CryptoVault\n"
+        "— Команда RiskVault\n"
     )
 
 
@@ -144,19 +144,19 @@ def build_verification_email(full_name: str | None, link: str, ttl_hours: int) -
     greeting = f"Здравствуйте, {full_name}" if full_name else "Здравствуйте"
     body = _build_body(
         greeting,
-        "Чтобы активировать аккаунт на платформе CryptoVault, перейдите по ссылке ниже:",
+        "Чтобы активировать аккаунт на платформе RiskVault, перейдите по ссылке ниже:",
         link,
         f"Ссылка действительна {ttl_hours} часов.",
     )
-    return "Подтвердите email · CryptoVault", body
+    return "Подтвердите email · RiskVault", body
 
 
 def build_password_reset_email(full_name: str | None, link: str, ttl_minutes: int) -> tuple[str, str]:
     greeting = f"Здравствуйте, {full_name}" if full_name else "Здравствуйте"
     body = _build_body(
         greeting,
-        "Для сброса пароля в аккаунте CryptoVault перейдите по ссылке ниже:",
+        "Для сброса пароля в аккаунте RiskVault перейдите по ссылке ниже:",
         link,
         f"Ссылка действительна {ttl_minutes} минут. После сброса действующие сессии будут завершены.",
     )
-    return "Сброс пароля · CryptoVault", body
+    return "Сброс пароля · RiskVault", body

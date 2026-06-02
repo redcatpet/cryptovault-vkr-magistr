@@ -1,6 +1,6 @@
 @echo off
 rem =====================================================================
-rem  CryptoVault — one-time setup for Windows (local dev)
+rem  RiskVault — one-time setup for Windows (local dev)
 rem
 rem  What this does:
 rem   1. Verifies Python and Node are installed
@@ -13,7 +13,7 @@ cd /d "%~dp0"
 
 echo.
 echo ======================================================================
-echo   CryptoVault - first-time setup
+echo   RiskVault - first-time setup
 echo ======================================================================
 
 where python >nul 2>nul

@@ -12,7 +12,7 @@ DEFAULT_TOTP_KEY = "zJk0bBQ9rCKp_YfJ5oM5mZtWnWPFQ9X2nQm7GZL-6hY="
 
 
 class Settings(BaseSettings):
-    """All runtime settings for the crypto platform backend."""
+    """All runtime settings for the RiskVault backend."""
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     )
 
     # --- App ---
-    app_name: str = "Crypto Asset Management Platform"
+    app_name: str = "RiskVault — Financial Asset Management Platform"
     app_env: str = "development"
     app_debug: bool = True
     api_v1_prefix: str = "/api/v1"
@@ -58,7 +58,7 @@ class Settings(BaseSettings):
                 problems.append("SECRET_KEY is still the default — generate a new one")
             if self.totp_encryption_key == DEFAULT_TOTP_KEY:
                 problems.append("TOTP_ENCRYPTION_KEY is the default — rotate before production")
-            if self.postgres_password == "crypto":
+            if self.postgres_password == "riskvault":
                 problems.append("POSTGRES_PASSWORD is the default — change it")
             if problems:
                 raise ValueError(
@@ -74,9 +74,9 @@ class Settings(BaseSettings):
 
     postgres_host: str = "postgres"
     postgres_port: int = 5432
-    postgres_user: str = "crypto"
-    postgres_password: str = "crypto"
-    postgres_db: str = "crypto_platform"
+    postgres_user: str = "riskvault"
+    postgres_password: str = "riskvault"
+    postgres_db: str = "riskvault"
 
     # Create all tables on startup instead of running Alembic migrations (dev-only).
     app_init_db: bool = False
@@ -113,11 +113,12 @@ class Settings(BaseSettings):
     def redis_url(self) -> str:
         return f"redis://{self.redis_host}:{self.redis_port}/{self.redis_db}"
 
-    # --- CoinGecko ---
-    coingecko_base_url: str = "https://api.coingecko.com/api/v3"
-    coingecko_api_key: str = ""
-    coingecko_cache_ttl: int = 60  # seconds
-    coingecko_timeout: float = 15.0
+    # --- MOEX ISS (Moscow Exchange) ---
+    moex_base_url: str = "https://iss.moex.com/iss"
+    moex_cache_ttl: int = 60       # live quotes; history overrides to 1h.
+    moex_timeout: float = 15.0
+    # Which exchange index defines the analysable universe of shares.
+    moex_index: str = "IMOEX"
 
     # --- CORS ---
     # Stored as a comma-separated string to avoid pydantic-settings JSON parsing.
@@ -139,7 +140,7 @@ class Settings(BaseSettings):
     # "console" — log emails to stdout and store in the dev_outbox table
     # "smtp"    — real SMTP delivery via aiosmtplib
     mail_mode: str = "console"
-    mail_from: str = "CryptoVault <no-reply@cryptovault.local>"
+    mail_from: str = "RiskVault <no-reply@riskvault.local>"
     mail_smtp_host: str = "localhost"
     mail_smtp_port: int = 1025
     mail_smtp_user: str = ""
@@ -156,7 +157,7 @@ class Settings(BaseSettings):
     email_verification_ttl_hours: int = 24
     password_reset_ttl_minutes: int = 60
     login_challenge_ttl_seconds: int = 300  # 5 minutes
-    totp_issuer: str = "CryptoVault"
+    totp_issuer: str = "RiskVault"
     totp_recovery_codes_count: int = 10
 
 

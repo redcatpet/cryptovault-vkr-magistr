@@ -3,13 +3,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { changePassword, devOutboxLast, me, resendVerification, updateMe } from '@/api/auth';
 import TwoFactorSection from '@/components/TwoFactorSection';
 
-const CURRENCIES = ['USD', 'EUR', 'RUB', 'GBP', 'JPY'];
+const CURRENCIES = ['RUB'];
 
 export default function Settings() {
   const qc = useQueryClient();
   const { data: user } = useQuery({ queryKey: ['me'], queryFn: me });
   const [fullName, setFullName] = useState('');
-  const [currency, setCurrency] = useState('USD');
+  const [currency, setCurrency] = useState('RUB');
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [status, setStatus] = useState<string | null>(null);
@@ -17,7 +17,7 @@ export default function Settings() {
   useEffect(() => {
     if (user) {
       setFullName(user.full_name ?? '');
-      setCurrency(user.display_currency);
+      setCurrency('RUB');
     }
   }, [user]);
 
@@ -26,13 +26,13 @@ export default function Settings() {
     onSuccess: async (updated) => {
       // Update the `me` cache immediately so Layout picks up the new currency.
       qc.setQueryData(['me'], updated);
-      // Invalidate every price-bearing query (market lists, coin details/
-      // history, portfolio summaries, watchlist, analytics) so prices
+      // Invalidate every price-bearing query (market lists, security details/
+              // history, portfolio summaries, watchlist, analytics) so prices
       // re-render in the newly chosen currency. `refetchType: 'active'`
       // re-runs currently-mounted queries; inactive ones are marked stale
       // and will refetch next mount.
       await qc.invalidateQueries({ refetchType: 'active' });
-      setStatus('Профиль сохранён — цены обновлены в выбранной валюте');
+      setStatus('Профиль сохранён — цены отображаются в рублях');
       setTimeout(() => setStatus(null), 3000);
     },
   });
@@ -60,7 +60,7 @@ export default function Settings() {
     <div className="space-y-6 max-w-2xl">
       <div>
         <h1 className="text-2xl font-semibold">Настройки</h1>
-        <p className="text-slate-400 text-sm">Ваш профиль и безопасность</p>
+        <p className="text-slate-500 text-sm">Ваш профиль и безопасность</p>
       </div>
       {status && <div className="card bg-up/10 border-up/30 text-up">{status}</div>}
 
@@ -106,10 +106,13 @@ export default function Settings() {
           >
             {CURRENCIES.map((c) => (
               <option key={c} value={c}>
-                {c}
+                {c} — российский рубль
               </option>
             ))}
           </select>
+          <p className="text-xs text-neutral-500 mt-1">
+            Данные MOEX TQBR рассчитываются и отображаются в рублях.
+          </p>
         </div>
         <button className="btn btn-primary" disabled={saveProfile.isPending}>
           {saveProfile.isPending ? 'Сохранение...' : 'Сохранить'}
@@ -184,13 +187,13 @@ function EmailVerificationBanner({ email, onStatus }: BannerProps) {
   };
 
   return (
-    <div className="card border-yellow-500/40 bg-yellow-500/10 space-y-3">
+    <div className="card border-l-2 border-l-down space-y-3">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="font-semibold text-yellow-200">Подтвердите email</h2>
-          <p className="text-sm text-yellow-100/80 mt-1">
-            Ссылка отправлена на <strong>{email}</strong>. Если не нашли письмо —
-            можем отправить его заново.
+          <h2 className="font-semibold text-neutral-900">Подтвердите email</h2>
+          <p className="text-sm text-neutral-600 mt-1">
+            Ссылка отправлена на <strong className="text-neutral-900">{email}</strong>.
+            Если не нашли письмо — можем отправить его заново.
           </p>
         </div>
         <button className="btn btn-ghost whitespace-nowrap" onClick={resend}>
@@ -199,13 +202,13 @@ function EmailVerificationBanner({ email, onStatus }: BannerProps) {
       </div>
 
       {mail?.link && (
-        <div className="text-xs rounded-xl bg-surface-200/60 border border-surface-300/60 p-3">
-          <div className="text-slate-400 uppercase tracking-wider mb-1">
+        <div className="text-xs rounded-md bg-slate-100/60 border border-slate-200/60 p-3">
+          <div className="text-slate-500 uppercase tracking-wider mb-1">
             Dev-режим — ссылка из outbox (в prod'е придёт на почту)
           </div>
           <a
             href={mail.link}
-            className="text-brand-300 break-all hover:text-brand-200 underline"
+            className="text-brand-700 break-all hover:text-brand-700 underline"
           >
             {mail.link}
           </a>

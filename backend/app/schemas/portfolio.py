@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.models.portfolio import TransactionType
 
@@ -32,8 +32,7 @@ class HoldingRead(BaseModel):
 
     id: int
     portfolio_id: int
-    coin_id: str
-    symbol: str
+    ticker: str
     name: str
     quantity: float
     avg_buy_price: float
@@ -46,12 +45,10 @@ class HoldingWithMarket(HoldingRead):
     unrealized_pnl: float | None = None
     unrealized_pnl_percent: float | None = None
     allocation_percent: float | None = None
-    image: str | None = None
 
 
 class TransactionCreate(BaseModel):
-    coin_id: str = Field(min_length=1, max_length=64)
-    symbol: str = Field(min_length=1, max_length=32)
+    ticker: str = Field(min_length=1, max_length=32)
     name: str = Field(min_length=1, max_length=128)
     tx_type: TransactionType
     quantity: float = Field(gt=0)
@@ -60,14 +57,20 @@ class TransactionCreate(BaseModel):
     notes: str | None = Field(default=None, max_length=512)
     executed_at: datetime
 
+    @field_validator("quantity")
+    @classmethod
+    def quantity_must_be_whole_shares(cls, value: float) -> float:
+        if not float(value).is_integer():
+            raise ValueError("Количество акций должно быть целым числом")
+        return value
+
 
 class TransactionRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
     portfolio_id: int
-    coin_id: str
-    symbol: str
+    ticker: str
     name: str
     tx_type: TransactionType
     quantity: float

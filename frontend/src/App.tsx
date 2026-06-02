@@ -13,9 +13,8 @@ import Portfolios from '@/pages/Portfolios';
 import PortfolioDetail from '@/pages/PortfolioDetail';
 import PortfolioRecommendation from '@/pages/PortfolioRecommendation';
 import RiskProfile from '@/pages/RiskProfile';
-import Analytics from '@/pages/Analytics';
 import Market from '@/pages/Market';
-import CoinDetail from '@/pages/CoinDetail';
+import SecurityDetail from '@/pages/SecurityDetail';
 import Alerts from '@/pages/Alerts';
 import Watchlist from '@/pages/Watchlist';
 import Settings from '@/pages/Settings';
@@ -50,9 +49,8 @@ export default function App() {
           element={<PortfolioRecommendation />}
         />
         <Route path="/risk-profile" element={<RiskProfile />} />
-        <Route path="/analytics/:portfolioId" element={<Analytics />} />
         <Route path="/market" element={<Market />} />
-        <Route path="/coins/:coinId" element={<CoinDetail />} />
+        <Route path="/securities/:ticker" element={<SecurityDetail />} />
         <Route path="/alerts" element={<Alerts />} />
         <Route path="/watchlist" element={<Watchlist />} />
         <Route path="/settings" element={<Settings />} />

@@ -1,63 +1,67 @@
-"""Market data schemas."""
+"""Market-data schemas (MOEX securities)."""
+
+from datetime import date
 
 from pydantic import BaseModel, ConfigDict
 
 
-class CoinSummary(BaseModel):
+class SecuritySummary(BaseModel):
+    """Compact entry for list endpoints (Market, search, watchlist)."""
     model_config = ConfigDict(extra="ignore")
 
-    id: str
-    symbol: str
-    name: str
-    image: str | None = None
-    current_price: float | None = None
-    market_cap: float | None = None
-    market_cap_rank: int | None = None
-    price_change_percentage_24h: float | None = None
-    price_change_percentage_7d_in_currency: float | None = None
-    total_volume: float | None = None
-    circulating_supply: float | None = None
+    ticker: str                      # SECID (e.g. "SBER")
+    short_name: str | None = None    # short Cyrillic name
+    name: str | None = None          # full name (where available)
+    latin_name: str | None = None
+    isin: str | None = None
+    price: float | None = None       # last traded, RUB
+    prev_price: float | None = None  # previous close, RUB
+    lot_size: int | None = None
+    currency: str = "RUB"
+    value_today: float | None = None
+    volume_today: int | None = None
+    updated_at: str | None = None
 
 
-class CoinPrice(BaseModel):
-    coin_id: str
-    price: float
-    currency: str = "usd"
+class SecurityDetail(BaseModel):
+    """Detailed snapshot for one security."""
+    model_config = ConfigDict(extra="ignore")
+
+    ticker: str
+    short_name: str | None = None
+    latin_name: str | None = None
+    full_name: str | None = None
+    isin: str | None = None
+    lot_size: int | None = None
+    currency: str = "RUB"
+    price: float | None = None
+    prev_price: float | None = None
+    prev_date: str | None = None
+    open: float | None = None
+    low: float | None = None
+    high: float | None = None
+    value_today: float | None = None
+    volume_today: int | None = None
+    updated_at: str | None = None
 
 
-class PriceHistoryPoint(BaseModel):
-    timestamp: int  # milliseconds
-    price: float
+class PriceCandle(BaseModel):
+    date: date | str
+    open: float | None = None
+    low: float | None = None
+    high: float | None = None
+    close: float
+    volume: int | None = None
 
 
 class PriceHistory(BaseModel):
-    coin_id: str
-    currency: str
+    ticker: str
+    currency: str = "RUB"
     days: int
-    points: list[PriceHistoryPoint]
+    candles: list[PriceCandle]
 
 
-class CoinDetail(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-
-    id: str
-    symbol: str
-    name: str
-    description: str | None = None
-    image: str | None = None
-    current_price: float | None = None
-    market_cap: float | None = None
-    market_cap_rank: int | None = None
-    total_volume: float | None = None
-    high_24h: float | None = None
-    low_24h: float | None = None
-    price_change_24h: float | None = None
-    price_change_percentage_24h: float | None = None
-    price_change_percentage_7d: float | None = None
-    price_change_percentage_30d: float | None = None
-    circulating_supply: float | None = None
-    total_supply: float | None = None
-    max_supply: float | None = None
-    ath: float | None = None
-    atl: float | None = None
-    homepage: str | None = None
+class SecuritySearchResult(BaseModel):
+    ticker: str
+    short_name: str | None = None
+    name: str | None = None

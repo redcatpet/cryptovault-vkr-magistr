@@ -4,35 +4,111 @@
 
 html, body, #root { height: 100%; }
 
+html { font-size: 14px; }
+
 body {
-  @apply bg-surface text-slate-100 font-sans antialiased;
-  background-image:
-    radial-gradient(at 10% 0%, rgba(58, 129, 243, 0.08) 0, transparent 50%),
-    radial-gradient(at 90% 30%, rgba(16, 185, 129, 0.05) 0, transparent 50%);
+  @apply bg-white text-neutral-900 font-sans antialiased;
+  letter-spacing: -0.005em;
 }
 
-::selection { @apply bg-brand-600/40; }
+body, table, .num { font-variant-numeric: tabular-nums; }
 
+.num     { @apply font-mono tabular-nums; }
+.ticker  { @apply font-mono font-semibold uppercase tracking-tight; }
+
+::selection { @apply bg-neutral-900 text-white; }
+
+/* ----------------------------------------------------------------- */
+/*  Cards: hairline border, square corners, no shadow.               */
+/* ----------------------------------------------------------------- */
 .card {
-  @apply bg-surface-100 border border-surface-300/60 rounded-2xl p-5 shadow-lg shadow-black/20;
+  @apply bg-white border border-neutral-200 rounded-sm p-4;
 }
 
+.card-tight { @apply bg-white border border-neutral-200 rounded-sm p-3; }
+
+.card-header {
+  @apply -mx-4 -mt-4 mb-3 px-4 py-2 border-b border-neutral-200
+         text-2xs uppercase tracking-widest text-neutral-500 font-semibold;
+}
+
+/* ----------------------------------------------------------------- */
+/*  Buttons — flat, monochrome.                                      */
+/* ----------------------------------------------------------------- */
 .btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium
-         transition active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed;
+  @apply inline-flex items-center justify-center gap-2 rounded-sm px-3 py-1.5
+         text-sm font-medium
+         transition-colors disabled:opacity-40 disabled:cursor-not-allowed;
 }
-.btn-primary {
-  @apply bg-brand-600 hover:bg-brand-500 text-white shadow shadow-brand-900/40;
-}
-.btn-ghost   { @apply bg-surface-200 hover:bg-surface-300 text-slate-100; }
-.btn-danger  { @apply bg-red-600/80 hover:bg-red-500 text-white; }
+.btn-primary { @apply bg-neutral-900 hover:bg-neutral-700 text-white; }
+.btn-ghost   { @apply bg-white hover:bg-neutral-50 text-neutral-900 border border-neutral-300; }
+.btn-danger  { @apply bg-down hover:bg-red-700 text-white; }
 
+/* ----------------------------------------------------------------- */
+/*  Form fields                                                      */
+/* ----------------------------------------------------------------- */
 .input {
-  @apply w-full rounded-xl bg-surface-200/60 border border-surface-300/60
-         px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500
-         focus:outline-none focus:ring-2 focus:ring-brand-500/60 focus:border-brand-500/60;
+  @apply w-full rounded-sm bg-white border border-neutral-300
+         px-3 py-1.5 text-sm text-neutral-900 placeholder:text-neutral-400
+         focus:outline-none focus:ring-1 focus:ring-neutral-900 focus:border-neutral-900;
 }
 
-.label { @apply text-xs uppercase tracking-wide text-slate-400 mb-1 block; }
+.label {
+  @apply text-2xs uppercase tracking-widest text-neutral-500 font-semibold mb-1 block;
+}
 
-.table-row { @apply border-b border-surface-300/40 hover:bg-surface-200/40 transition; }
+/* ----------------------------------------------------------------- */
+/*  Tables                                                           */
+/* ----------------------------------------------------------------- */
+table { @apply text-sm; }
+th {
+  @apply text-2xs uppercase tracking-widest text-neutral-500 font-semibold
+         border-b border-neutral-200 py-2;
+}
+
+.table-row {
+  @apply border-b border-neutral-100 hover:bg-neutral-50 transition-colors;
+}
+
+/* ----------------------------------------------------------------- */
+/*  Headings & readouts                                              */
+/* ----------------------------------------------------------------- */
+.h-page {
+  @apply text-base font-semibold uppercase tracking-widest text-neutral-900;
+}
+.h-section {
+  @apply text-2xs uppercase tracking-widest text-neutral-500 font-semibold;
+}
+
+.num-xl { @apply font-mono tabular-nums text-2xl font-semibold tracking-tight text-neutral-900; }
+.num-lg { @apply font-mono tabular-nums text-lg  font-semibold tracking-tight text-neutral-900; }
+
+/* ----------------------------------------------------------------- */
+/*  Ticker tape — Bloomberg-style horizontal scroller                */
+/* ----------------------------------------------------------------- */
+@keyframes ticker-scroll {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+.ticker-tape__track {
+  display: inline-flex;
+  white-space: nowrap;
+  animation: ticker-scroll 60s linear infinite;
+  /* Keeps it smooth across high-DPI displays */
+  will-change: transform;
+}
+.ticker-tape:hover .ticker-tape__track {
+  animation-play-state: paused;
+}
+
+/* ----------------------------------------------------------------- */
+/*  Badges (status pills, alert states) — flat, solid.               */
+/* ----------------------------------------------------------------- */
+.badge {
+  @apply inline-flex items-center px-1.5 py-0.5 text-2xs font-semibold uppercase
+         tracking-wider rounded-sm;
+}
+.badge-neutral { @apply bg-neutral-100 text-neutral-700 border border-neutral-200; }
+.badge-dark    { @apply bg-neutral-900 text-white; }
+.badge-up      { @apply bg-up text-white; }
+.badge-down    { @apply bg-down text-white; }

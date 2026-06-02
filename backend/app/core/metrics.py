@@ -1,4 +1,4 @@
-"""Custom Prometheus metrics for CryptoVault business logic.
+"""Custom Prometheus metrics for RiskVault business logic.
 
 The built-in `prometheus-fastapi-instrumentator` already gives us:
   * http_requests_total{method, handler, status}
@@ -13,23 +13,23 @@ from __future__ import annotations
 
 from prometheus_client import Counter, Gauge, Histogram
 
-# --------------------------------------------------------------- CoinGecko
+# --------------------------------------------------------------- Market data (MOEX)
 
-coingecko_requests = Counter(
-    "coingecko_api_requests_total",
-    "Calls made to the CoinGecko API",
-    labelnames=("endpoint", "status"),  # status: ok / 429 / error
+market_requests = Counter(
+    "market_api_requests_total",
+    "Calls made to the upstream market-data API (MOEX ISS)",
+    labelnames=("endpoint", "status"),  # status: ok / 429 / 5xx / error
 )
 
-coingecko_cache = Counter(
-    "coingecko_cache_total",
-    "CoinGecko request cache outcomes",
+market_cache = Counter(
+    "market_cache_total",
+    "Market-data request cache outcomes",
     labelnames=("outcome",),  # outcome: hit / miss / stale
 )
 
-coingecko_request_duration = Histogram(
-    "coingecko_api_request_duration_seconds",
-    "Wall-clock duration of CoinGecko HTTP calls",
+market_request_duration = Histogram(
+    "market_api_request_duration_seconds",
+    "Wall-clock duration of upstream market-data HTTP calls",
     labelnames=("endpoint",),
     buckets=(0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0),
 )

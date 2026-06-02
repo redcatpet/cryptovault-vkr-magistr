@@ -12,7 +12,7 @@ from app.models.auth import (
     DevMailOutboxEntry,
 )
 from app.models.risk_profile import RiskProfile, RiskProfileType
-from app.models.asset_cluster import AssetCluster
+from app.models.asset_risk_group import AssetRiskGroup
 
 __all__ = [
     "User",
@@ -31,5 +31,5 @@ __all__ = [
     "DevMailOutboxEntry",
     "RiskProfile",
     "RiskProfileType",
-    "AssetCluster",
+    "AssetRiskGroup",
 ]

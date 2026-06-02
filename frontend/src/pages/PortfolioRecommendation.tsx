@@ -1,29 +1,36 @@
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Cell,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-} from 'recharts';
 
 import { getRecommendation } from '@/api/recommendation';
-import { formatCurrency } from '@/lib/format';
+import { formatCurrency, formatNumber } from '@/lib/format';
+import type { RiskGroup } from '@/types';
 
-const CLUSTER_COLORS: Record<string, string> = {
-  stablecoins: '#10b981',
-  blue_chip: '#3a81f3',
-  mid_cap: '#f59e0b',
-  high_risk: '#ef4444',
+const GROUP_LABEL: Record<RiskGroup, string> = {
+  low: 'низкий',
+  mid: 'средний',
+  high: 'высокий',
 };
 
-const CLUSTER_LABEL: Record<string, string> = {
-  stablecoins: 'Стейблкоины',
-  blue_chip: 'Blue chip',
-  mid_cap: 'Mid cap',
-  high_risk: 'High risk',
+const GROUP_BASIS_LABEL: Record<RiskGroup, string> = {
+  low: 'низкая риск-группа',
+  mid: 'средняя риск-группа',
+  high: 'высокая риск-группа',
 };
+
+const GROUP_BADGE: Record<RiskGroup, string> = {
+  low: 'badge badge-up',
+  mid: 'badge badge-neutral',
+  high: 'badge badge-down',
+};
+
+function pct(x: number): string {
+  return (x * 100).toFixed(1) + '%';
+}
+
+function pp(x: number): string {
+  const sign = x > 0.0005 ? '+' : x < -0.0005 ? '−' : '';
+  return `${sign}${(Math.abs(x) * 100).toFixed(1)}%`;
+}
 
 export default function PortfolioRecommendationPage() {
   const { portfolioId: raw } = useParams();
@@ -36,7 +43,7 @@ export default function PortfolioRecommendationPage() {
   });
 
   if (recQ.isLoading) {
-    return <div className="text-slate-400">Расчёт рекомендаций…</div>;
+    return <div className="text-neutral-500">Расчёт рекомендаций…</div>;
   }
 
   if (recQ.error) {
@@ -47,16 +54,30 @@ export default function PortfolioRecommendationPage() {
     if (status === 400 && typeof detail === 'string' && detail.includes('риск-профил')) {
       return (
         <div className="card max-w-2xl">
-          <h2 className="font-semibold text-lg mb-2">
+          <h2 className="font-semibold text-lg mb-2 text-neutral-900">
             Сначала пройдите тест риск-профиля
           </h2>
-          <p className="text-sm text-slate-400 mb-4">
+          <p className="text-sm text-neutral-500 mb-4">
             Рекомендации по структуре портфеля рассчитываются на основе
-            вашего профиля риска. Это занимает минуту.
+            вашего профиля риска и волатильности активов.
           </p>
           <Link to="/risk-profile" className="btn btn-primary">
             Пройти тест →
           </Link>
+        </div>
+      );
+    }
+
+    if (status === 503) {
+      return (
+        <div className="card max-w-2xl">
+          <h2 className="font-semibold text-lg mb-2 text-neutral-900">
+            Анализируемая выборка ещё не рассчитана
+          </h2>
+          <p className="text-sm text-neutral-500">
+            Фоновый воркер обновляет волатильность и риск-группы по
+            тикерам Индекса МосБиржи. Попробуйте через несколько минут.
+          </p>
         </div>
       );
     }
@@ -69,35 +90,23 @@ export default function PortfolioRecommendationPage() {
   }
 
   const rec = recQ.data!;
-  const targetData = rec.target.map((t) => ({
-    name: CLUSTER_LABEL[t.label] ?? t.label,
-    value: t.weight,
-    label: t.label,
-  }));
-  const currentData = rec.current
-    .filter((c) => c.weight > 0.001)
-    .map((c) => ({
-      name: CLUSTER_LABEL[c.label] ?? c.label,
-      value: c.weight,
-      label: c.label,
-    }));
+  const profileLabel =
+    rec.profile_type === 'CONSERVATIVE'
+      ? 'Консервативный'
+      : rec.profile_type === 'MODERATE'
+      ? 'Сбалансированный'
+      : 'Агрессивный';
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">Рекомендации по структуре портфеля</h1>
-          <p className="text-slate-400 text-sm">
+          <h1 className="h-page">Рекомендации по структуре портфеля</h1>
+          <p className="text-neutral-500 text-sm mt-1">
             Профиль:{' '}
-            <span className="text-slate-200 font-medium">
-              {rec.profile_type === 'CONSERVATIVE'
-                ? 'Консервативный'
-                : rec.profile_type === 'MODERATE'
-                ? 'Сбалансированный'
-                : 'Агрессивный'}
-            </span>{' '}
-            · Стоимость портфеля:{' '}
-            <span className="font-mono">{formatCurrency(rec.portfolio_value)}</span>
+            <span className="text-neutral-900 font-medium">{profileLabel}</span> ·
+            Стоимость классифицированной части:{' '}
+            <span className="num">{formatCurrency(rec.portfolio_value)}</span>
           </p>
         </div>
         <Link to={`/portfolios/${portfolioId}`} className="btn btn-ghost">
@@ -105,78 +114,105 @@ export default function PortfolioRecommendationPage() {
         </Link>
       </div>
 
-      {/* Two pie charts side by side */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="card">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="font-semibold">Целевая структура</h2>
-            <span className="text-xs text-slate-500">по риск-профилю</span>
-          </div>
-          <PieBlock data={targetData} />
-        </div>
-        <div className="card">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="font-semibold">Текущая структура</h2>
-            <span className="text-xs text-slate-500">по кластерам</span>
-          </div>
-          {rec.portfolio_value > 0 ? (
-            <PieBlock data={currentData} />
-          ) : (
-            <div className="text-sm text-slate-400 h-64 flex items-center justify-center text-center">
-              Портфель пуст — нечего показать. Используйте целевую
-              структуру слева как ориентир для покупок.
+      {/* Universe distribution stats */}
+      <div className="card">
+        <div className="h-section mb-2">Анализируемая выборка (Индекс МосБиржи)</div>
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 text-sm">
+          <div>
+            <div className="text-xs text-neutral-500 uppercase tracking-widest">
+              Допустимая волатильность портфеля
             </div>
-          )}
+            <div className="num-lg">{pct(rec.sigma_p_max)}</div>
+          </div>
+          <div>
+            <div className="text-xs text-neutral-500 uppercase tracking-widest">
+              Граница низкого/среднего риска
+            </div>
+            <div className="num-lg">{pct(rec.universe_q33)}</div>
+          </div>
+          <div>
+            <div className="text-xs text-neutral-500 uppercase tracking-widest">
+              Граница среднего/высокого риска
+            </div>
+            <div className="num-lg">{pct(rec.universe_q67)}</div>
+          </div>
+          <div>
+            <div className="text-xs text-neutral-500 uppercase tracking-widest">
+              Максимальная волатильность
+            </div>
+            <div className="num-lg">{pct(rec.universe_sigma_max)}</div>
+          </div>
         </div>
       </div>
 
-      {/* Deviation table */}
+      {rec.all_holdings_exceed_admissible && (
+        <div className="card border-l-2 border-l-down">
+          <h3 className="font-semibold text-neutral-900 mb-1">
+            Все активы превышают допустимый уровень риска
+          </h3>
+          <p className="text-sm text-neutral-700">
+            Текущий набор позиций не позволяет сформировать структуру,
+            полностью соответствующую вашему риск-профилю. Веса ниже
+            рассчитаны как «наименее рискованное распределение» среди
+            доступных активов. Чтобы привести портфель к профилю, снизьте
+            долю высоковолатильных активов или добавьте менее рискованные.
+          </p>
+        </div>
+      )}
+
+      {/* Per-holding target table */}
       <div className="card">
-        <h2 className="font-semibold mb-3">Отклонения от целевой структуры</h2>
+        <div className="h-section mb-3">Целевые веса по позициям портфеля</div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="text-left text-slate-400 text-xs uppercase">
+            <thead>
               <tr>
-                <th className="py-2">Кластер</th>
-                <th className="text-right">Цель</th>
-                <th className="text-right">Сейчас</th>
-                <th className="text-right">Δ</th>
+                <th className="text-left">Тикер</th>
+                <th className="text-left">Группа</th>
+                <th className="text-right">Годовая волатильность</th>
+                <th className="text-right">Штук</th>
+                <th className="text-right">Целевая доля</th>
+                <th className="text-right">Текущая доля</th>
+                <th className="text-right">Отклонение</th>
               </tr>
             </thead>
             <tbody>
-              {rec.deviations.map((d) => {
-                const sign =
-                  d.delta > 0.001 ? '+' : d.delta < -0.001 ? '−' : '';
+              {rec.holdings.map((h) => {
                 const color =
-                  d.delta > 0.02
+                  h.delta_weight > 0.02
                     ? 'text-up'
-                    : d.delta < -0.02
+                    : h.delta_weight < -0.02
                     ? 'text-down'
-                    : 'text-slate-400';
+                    : 'text-neutral-500';
                 return (
-                  <tr key={d.label} className="table-row">
+                  <tr key={h.ticker} className="table-row">
                     <td className="py-2">
-                      <span className="inline-flex items-center gap-2">
-                        <span
-                          className="w-3 h-3 rounded-full inline-block"
-                          style={{ background: CLUSTER_COLORS[d.label] }}
-                        />
-                        {CLUSTER_LABEL[d.label] ?? d.label}
+                      <Link to={`/securities/${h.ticker}`} className="hover:underline">
+                        <span className="ticker">{h.ticker}</span>{' '}
+                        <span className="text-neutral-500">{h.name}</span>
+                      </Link>
+                    </td>
+                    <td>
+                      <span className={GROUP_BADGE[h.risk_group]}>
+                        {GROUP_LABEL[h.risk_group]}
                       </span>
                     </td>
-                    <td className="text-right font-mono">
-                      {(d.target * 100).toFixed(1)}%
-                    </td>
-                    <td className="text-right font-mono">
-                      {(d.current * 100).toFixed(1)}%
-                    </td>
-                    <td className={`text-right font-mono ${color}`}>
-                      {sign}
-                      {Math.abs(d.delta * 100).toFixed(1)} п.п.
-                    </td>
+                    <td className="text-right num">{pct(h.volatility_annualised)}</td>
+                    <td className="text-right num">{formatNumber(h.quantity, 0)}</td>
+                    <td className="text-right num font-medium">{pct(h.target_weight)}</td>
+                    <td className="text-right num">{pct(h.current_weight)}</td>
+                    <td className={`text-right num ${color}`}>{pp(h.delta_weight)}</td>
                   </tr>
                 );
               })}
+              {rec.holdings.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="py-6 text-center text-neutral-500 text-sm">
+                    Нет активов для расчёта. Добавьте позиции в портфель и
+                    дождитесь обновления риск-групп.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -184,45 +220,65 @@ export default function PortfolioRecommendationPage() {
 
       {/* Action items */}
       <div className="card">
-        <h2 className="font-semibold mb-3">Рекомендованные действия</h2>
+        <div className="h-section mb-3">Рекомендованные действия</div>
         {rec.actions.length === 0 ? (
-          <div className="text-sm text-slate-400">
-            {rec.portfolio_value > 0
-              ? 'Текущая структура уже близка к целевой — действий не требуется.'
-              : 'Портфель пуст. Когда вы добавите первые позиции, здесь появятся персональные рекомендации.'}
-          </div>
+          rec.portfolio_value > 0 ? (
+            <div className="border border-up/30 bg-up/5 rounded-sm p-3">
+              <div className="font-medium text-neutral-900">
+                Портфель соответствует рекомендациям
+              </div>
+              <div className="text-sm text-neutral-600 mt-1">
+                Текущие доли активов близки к расчётной целевой структуре для вашего риск-профиля.
+                Ребалансировка сейчас не требуется.
+              </div>
+            </div>
+          ) : (
+            <div className="text-sm text-neutral-500">
+              Портфель пуст. Когда вы добавите позиции, здесь появятся рекомендации.
+            </div>
+          )
         ) : (
           <div className="space-y-2">
             {rec.actions.map((a, idx) => {
-              const verbCls =
-                a.action === 'sell'
-                  ? 'bg-down/20 text-down'
-                  : 'bg-up/20 text-up';
+              const basis = rec.holdings.find((h) => h.ticker === a.ticker);
               return (
                 <div
                   key={idx}
-                  className="border border-surface-300/40 rounded-xl p-3 flex items-start gap-3"
+                  className="border border-neutral-200 rounded-sm p-3 flex items-start gap-3"
                 >
                   <span
-                    className={`text-xs font-bold uppercase rounded px-2 py-1 ${verbCls}`}
+                    className={
+                      a.action === 'sell'
+                        ? 'badge badge-down'
+                        : 'badge badge-up'
+                    }
                   >
                     {a.action === 'sell' ? 'Продать' : 'Купить'}
                   </span>
                   <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-1">
-                      <span
-                        className="w-3 h-3 rounded-full inline-block"
-                        style={{ background: CLUSTER_COLORS[a.cluster_label] }}
-                      />
-                      <span className="font-medium">
-                        {CLUSTER_LABEL[a.cluster_label] ?? a.cluster_label}
-                      </span>
-                      <span className="text-xs text-slate-500">
-                        ({a.amount_pct.toFixed(1)} п.п. ·{' '}
-                        {formatCurrency(a.amount_currency)})
-                      </span>
+                    <div className="font-medium text-neutral-900">
+                      <span className="ticker">{a.ticker}</span>{' '}
+                      <span className="text-neutral-500">{a.name}</span>
                     </div>
-                    <div className="text-sm text-slate-300">{a.note}</div>
+                    <div className="text-sm text-neutral-700 mt-0.5">
+                      {formatNumber(a.shares, 0)} шт. по{' '}
+                      <span className="num font-medium">
+                        {formatCurrency(a.current_price)}
+                      </span>{' '}
+                      ≈{' '}
+                      <span className="num font-medium">
+                        {formatCurrency(a.amount_currency)}
+                      </span>{' '}
+                      ({a.amount_pct.toFixed(1)}%)
+                    </div>
+                    {basis && (
+                      <div className="text-xs text-neutral-600 mt-1.5 leading-relaxed">
+                        Основание расчёта:{' '}
+                        {GROUP_BASIS_LABEL[basis.risk_group as RiskGroup]},
+                        годовая волатильность {pct(basis.volatility_annualised)} относительно Индекса МосБиржи.
+                        Текущая доля — {pct(basis.current_weight)}, целевая — {pct(basis.target_weight)}.
+                      </div>
+                    )}
                   </div>
                 </div>
               );
@@ -231,67 +287,24 @@ export default function PortfolioRecommendationPage() {
         )}
       </div>
 
-      {rec.unclassified_value > 0 && (
-        <div className="card border-yellow-500/40 bg-yellow-500/5">
-          <h3 className="font-semibold text-yellow-200 mb-2">
-            Активы вне кластеризации
+      {/* Unclassified */}
+      {rec.unclassified_tickers.length > 0 && (
+        <div className="card border-l-2 border-l-neutral-400">
+          <h3 className="font-semibold text-neutral-900 mb-2">
+            Активы вне анализируемой выборки
           </h3>
-          <p className="text-sm text-slate-300">
-            В вашем портфеле есть монеты, для которых пока нет назначения
-            в текущей кластеризации (она обновляется раз в сутки):
-            <span className="ml-1 font-mono">
-              {rec.unclassified_coin_ids.join(', ')}
+          <p className="text-sm text-neutral-700">
+            Эти тикеры не входят в текущую базу расчёта Индекса МосБиржи и пока
+            не имеют присвоенной риск-группы:{' '}
+            <span className="ticker">
+              {rec.unclassified_tickers.join(', ')}
             </span>
             . Их суммарная стоимость{' '}
-            <span className="font-mono">
-              {formatCurrency(rec.unclassified_value)}
-            </span>{' '}
+            <span className="num">{formatCurrency(rec.unclassified_value)}</span>{' '}
             — учтена отдельно и не входит в проценты в таблице выше.
           </p>
         </div>
       )}
-    </div>
-  );
-}
-
-function PieBlock({
-  data,
-}: {
-  data: { name: string; value: number; label: string }[];
-}) {
-  if (data.length === 0)
-    return (
-      <div className="h-64 flex items-center justify-center text-slate-500 text-sm">
-        Нет данных
-      </div>
-    );
-  return (
-    <div className="h-64">
-      <ResponsiveContainer>
-        <PieChart>
-          <Pie
-            data={data}
-            dataKey="value"
-            nameKey="name"
-            innerRadius={42}
-            outerRadius={92}
-            paddingAngle={2}
-          >
-            {data.map((d, i) => (
-              <Cell
-                key={i}
-                fill={CLUSTER_COLORS[d.label] ?? '#888'}
-                stroke="#0b1020"
-                strokeWidth={2}
-              />
-            ))}
-          </Pie>
-          <Tooltip
-            contentStyle={{ background: '#121933', border: '1px solid #25345f' }}
-            formatter={(v: number, n) => [`${(v * 100).toFixed(1)}%`, n]}
-          />
-        </PieChart>
-      </ResponsiveContainer>
     </div>
   );
 }

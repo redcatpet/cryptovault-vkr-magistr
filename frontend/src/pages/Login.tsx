@@ -67,19 +67,23 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4">
+    <div className="min-h-screen flex items-center justify-center p-4 bg-neutral-50">
       <div className="w-full max-w-md card">
-        <div className="text-center mb-6">
-          <div className="mx-auto w-14 h-14 rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center text-2xl font-bold">
-            ₿
+        <div className="mb-6">
+          <div className="font-mono font-bold tracking-tight text-neutral-900 text-base">
+            RISKVAULT
           </div>
-          <h1 className="mt-3 text-2xl font-semibold">
-            {stage === 'credentials' ? 'Вход в CryptoVault' : 'Подтверждение 2FA'}
+          <div className="text-2xs uppercase tracking-widest text-neutral-500 mt-0.5">
+            Asset Management
+          </div>
+          <div className="mt-5 h-px bg-neutral-200" />
+          <h1 className="mt-5 text-base font-semibold uppercase tracking-widest text-neutral-900">
+            {stage === 'credentials' ? 'Авторизация' : 'Двухфакторная аутентификация'}
           </h1>
-          <p className="text-sm text-slate-400">
+          <p className="text-sm text-neutral-500 mt-1">
             {stage === 'credentials'
-              ? 'Платформа управления криптоактивами'
-              : 'Введите 6-значный код из приложения-аутентификатора или резервный код'}
+              ? 'Платформа управления финансовый активами'
+              : 'Введите 6-значный код или резервный код'}
           </p>
         </div>
 
@@ -111,11 +115,11 @@ export default function Login() {
             <button disabled={loading} className="btn btn-primary w-full">
               {loading ? 'Вход...' : 'Войти'}
             </button>
-            <div className="flex justify-between text-sm text-slate-400 pt-2">
-              <Link to="/forgot-password" className="text-brand-300 hover:text-brand-200">
+            <div className="flex justify-between text-sm text-slate-500 pt-2">
+              <Link to="/forgot-password" className="text-brand-700 hover:text-brand-700">
                 Забыли пароль?
               </Link>
-              <Link to="/register" className="text-brand-300 hover:text-brand-200">
+              <Link to="/register" className="text-brand-700 hover:text-brand-700">
                 Регистрация
               </Link>
             </div>
@@ -137,7 +141,7 @@ export default function Login() {
                 autoComplete="one-time-code"
                 pattern="[0-9]{6}|[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}"
               />
-              <p className="text-xs text-slate-400 mt-1">
+              <p className="text-xs text-slate-500 mt-1">
                 Или используйте резервный код вида <code>ABCD-EF12-3456-7890</code>.
               </p>
             </div>

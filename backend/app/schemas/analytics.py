@@ -6,8 +6,7 @@ from pydantic import BaseModel
 
 
 class AllocationSlice(BaseModel):
-    coin_id: str
-    symbol: str
+    ticker: str
     name: str
     market_value: float
     allocation_percent: float
@@ -19,8 +18,7 @@ class PerformancePoint(BaseModel):
 
 
 class AssetPerformance(BaseModel):
-    coin_id: str
-    symbol: str
+    ticker: str
     name: str
     volatility: float | None = None
     return_percent: float | None = None

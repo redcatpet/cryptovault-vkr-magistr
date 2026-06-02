@@ -47,8 +47,8 @@ export default function Portfolios() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold">Портфели</h1>
-        <p className="text-slate-400 text-sm">
-          Управляйте своими портфелями криптоактивов
+        <p className="text-slate-500 text-sm">
+          Управляйте своими портфелями финансовый активов
         </p>
       </div>
 
@@ -78,7 +78,7 @@ export default function Portfolios() {
       </form>
 
       {portfolios.length === 0 && (
-        <div className="card text-center text-slate-400">
+        <div className="card text-center text-slate-500">
           Вы пока не создали ни одного портфеля.
         </div>
       )}
@@ -91,7 +91,7 @@ export default function Portfolios() {
               <div className="flex items-start justify-between">
                 <div>
                   <div className="font-semibold text-lg">{p.name}</div>
-                  <div className="text-xs text-slate-400">{p.description ?? '—'}</div>
+                  <div className="text-xs text-slate-500">{p.description ?? '—'}</div>
                 </div>
                 <button
                   className="text-slate-500 hover:text-down text-sm"
@@ -104,17 +104,17 @@ export default function Portfolios() {
               </div>
               <div className="mt-4 space-y-1 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Стоимость</span>
+                  <span className="text-slate-500">Стоимость</span>
                   <span className="font-medium">
                     {s ? formatCurrency(s.market_value) : '—'}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Вложено</span>
+                  <span className="text-slate-500">Вложено</span>
                   <span>{s ? formatCurrency(s.total_cost) : '—'}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-400">P&L</span>
+                  <span className="text-slate-500">Прибыль/убыток</span>
                   <span className={pnlColor(s?.unrealized_pnl)}>
                     {s ? formatCurrency(s.unrealized_pnl) : '—'}{' '}
                     {s && s.total_cost > 0 && (
@@ -125,7 +125,7 @@ export default function Portfolios() {
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Активов</span>
+                  <span className="text-slate-500">Активов</span>
                   <span>{s ? s.holdings.length : 0}</span>
                 </div>
               </div>

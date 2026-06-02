@@ -35,7 +35,7 @@ dist/
 *.db-wal
 *.db-shm
 
-# Disk-cached CoinGecko responses (dev only)
+# Disk-cached market-data responses (dev only)
 backend/.dev_cache/
 
 # ===============================================
@@ -53,6 +53,7 @@ backend/.dev_cache/
 # ===============================================
 *.log
 logs/
+.run-logs/
 
 # ===============================================
 # Docker / observability runtime data

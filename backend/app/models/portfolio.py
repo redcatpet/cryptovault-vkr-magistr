@@ -44,23 +44,25 @@ class Portfolio(Base):
 
 
 class Holding(Base):
-    """Aggregated position in a portfolio (derived from transactions)."""
+    """Aggregated position in a portfolio (derived from transactions).
+
+    ``ticker`` is the MOEX SECID of the security (e.g. ``SBER``, ``GAZP``).
+    """
 
     __tablename__ = "holdings"
     __table_args__ = (
-        UniqueConstraint("portfolio_id", "coin_id", name="uq_holding_portfolio_coin"),
+        UniqueConstraint("portfolio_id", "ticker", name="uq_holding_portfolio_ticker"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     portfolio_id: Mapped[int] = mapped_column(
         ForeignKey("portfolios.id", ondelete="CASCADE"), index=True, nullable=False
     )
-    coin_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
-    symbol: Mapped[str] = mapped_column(String(32), nullable=False)
+    ticker: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(128), nullable=False)
-    quantity: Mapped[Decimal] = mapped_column(Numeric(36, 18), default=0, nullable=False)
-    avg_buy_price: Mapped[Decimal] = mapped_column(Numeric(36, 18), default=0, nullable=False)
-    total_cost: Mapped[Decimal] = mapped_column(Numeric(36, 18), default=0, nullable=False)
+    quantity: Mapped[Decimal] = mapped_column(Numeric(36, 6), default=0, nullable=False)
+    avg_buy_price: Mapped[Decimal] = mapped_column(Numeric(36, 6), default=0, nullable=False)
+    total_cost: Mapped[Decimal] = mapped_column(Numeric(36, 6), default=0, nullable=False)
 
     portfolio: Mapped["Portfolio"] = relationship("Portfolio", back_populates="holdings")
 
@@ -72,16 +74,15 @@ class Transaction(Base):
     portfolio_id: Mapped[int] = mapped_column(
         ForeignKey("portfolios.id", ondelete="CASCADE"), index=True, nullable=False
     )
-    coin_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
-    symbol: Mapped[str] = mapped_column(String(32), nullable=False)
+    ticker: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(128), nullable=False)
     tx_type: Mapped[TransactionType] = mapped_column(
         Enum(TransactionType, name="transaction_type"),
         nullable=False,
     )
-    quantity: Mapped[Decimal] = mapped_column(Numeric(36, 18), nullable=False)
-    price: Mapped[Decimal] = mapped_column(Numeric(36, 18), nullable=False)
-    fee: Mapped[Decimal] = mapped_column(Numeric(36, 18), default=0, nullable=False)
+    quantity: Mapped[Decimal] = mapped_column(Numeric(36, 6), nullable=False)
+    price: Mapped[Decimal] = mapped_column(Numeric(36, 6), nullable=False)
+    fee: Mapped[Decimal] = mapped_column(Numeric(36, 6), default=0, nullable=False)
     notes: Mapped[str | None] = mapped_column(String(512), nullable=True)
     executed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 

@@ -6,10 +6,10 @@ from app.api.v1.routes import (
     alerts,
     analytics,
     auth,
-    clusters,
     dev,
     market,
     portfolio,
+    risk_groups,
     risk_profile,
     users,
     watchlist,
@@ -25,7 +25,7 @@ api_router.include_router(analytics.router)
 api_router.include_router(alerts.router)
 api_router.include_router(watchlist.router)
 api_router.include_router(risk_profile.router)
-api_router.include_router(clusters.router)
+api_router.include_router(risk_groups.router)
 
 # Dev-only endpoints (mail outbox inspection, etc.)
 if settings.app_debug and settings.mail_mode == "console":

@@ -1,4 +1,4 @@
-import clsx from 'clsx';
+﻿import clsx from 'clsx';
 
 interface Props {
   label: string;
@@ -12,11 +12,11 @@ export default function StatCard({ label, value, delta, deltaClass, icon }: Prop
   return (
     <div className="card">
       <div className="flex items-center justify-between">
-        <div className="text-xs uppercase tracking-wider text-slate-400">{label}</div>
-        {icon && <div className="text-lg opacity-80">{icon}</div>}
+        <div className="h-section">{label}</div>
+        {icon && <div className="text-lg opacity-60">{icon}</div>}
       </div>
-      <div className="mt-2 text-2xl font-semibold">{value}</div>
-      {delta && <div className={clsx('text-sm mt-1', deltaClass)}>{delta}</div>}
+      <div className="num-xl mt-1.5">{value}</div>
+      {delta && <div className={clsx('text-sm mt-0.5 font-mono tabular-nums', deltaClass)}>{delta}</div>}
     </div>
   );
 }

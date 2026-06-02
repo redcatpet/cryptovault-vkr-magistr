@@ -1,4 +1,5 @@
-"""APScheduler-powered background worker for alerts, cache warmup, and cleanup."""
+"""APScheduler-powered background worker for alerts, cache warmup, cleanup
+and risk-group refresh."""
 
 from __future__ import annotations
 
@@ -9,9 +10,9 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from app.core.config import settings
 from app.core.logging import get_logger
 from app.db.session import AsyncSessionLocal
-from app.integrations.coingecko import get_coingecko
+from app.integrations.moex import get_moex
 from app.services.alert_service import check_alerts
-from app.services.asset_clustering import is_cluster_table_empty, run_clustering
+from app.services.risk_grouping import is_risk_group_table_empty, run_risk_grouping
 from app.services.twofa_service import purge_expired_challenges
 
 logger = get_logger(__name__)
@@ -30,24 +31,13 @@ async def _alert_job() -> None:
 
 
 async def _warmup_job() -> None:
-    """Keep the most frequently-viewed CoinGecko responses hot in Redis so
-    users never wait for a cold fetch. Calls are SEQUENTIAL with a small gap:
-    parallel warmup bursts tend to trigger CoinGecko's burst-rate limit, so
-    staggering gives each call its own slot and keeps both buckets fresh.
-
-    Pre-warmed buckets:
-      * top-50 markets in USD (shared by Dashboard and Market page 1)
-      * top-50 markets in RUB (shared by Russian users' Dashboard and Market)
-    """
-    import asyncio as _aio
-
-    cg = get_coingecko()
-    for ccy in ("usd", "rub"):
-        try:
-            await cg.list_coins_markets(vs_currency=ccy, per_page=50, page=1)
-        except Exception as exc:  # pragma: no cover
-            logger.debug("warmup.failed", currency=ccy, error=str(exc))
-        await _aio.sleep(1.2)  # small gap between upstream calls
+    """Keep MOEX TQBR top-securities snapshot hot in Redis so Market /
+    Watchlist pages render instantly."""
+    cli = get_moex()
+    try:
+        await cli.list_top_securities(limit=100)
+    except Exception as exc:  # pragma: no cover
+        logger.debug("warmup.failed", error=str(exc))
 
 
 async def _cleanup_job() -> None:
@@ -60,41 +50,38 @@ async def _cleanup_job() -> None:
         logger.debug("cleanup.failed", error=str(exc))
 
 
-async def _clustering_job() -> None:
-    """Refresh asset-cluster assignments. Runs once daily."""
+async def _risk_grouping_job() -> None:
+    """Refresh the AssetRiskGroup table (volatility + Q33/Q67 classification)."""
     try:
-        saved = await run_clustering()
-        logger.info("clustering.job_done", coins=saved)
+        saved = await run_risk_grouping()
+        logger.info("risk_grouping.job_done", securities=saved)
     except Exception as exc:  # pragma: no cover
-        logger.warning("clustering.job_failed", error=str(exc))
+        logger.warning("risk_grouping.job_failed", error=str(exc))
 
 
-async def _bootstrap_clustering_if_empty() -> None:
-    """If the cluster table is empty (fresh deployment), kick off a one-off
+async def _bootstrap_risk_grouping_if_empty() -> None:
+    """If the risk-groups table is empty (fresh deployment), kick off a one-off
     run shortly after startup. Subsequent runs come from the daily job."""
     try:
         async with AsyncSessionLocal() as db:
-            empty = await is_cluster_table_empty(db)
+            empty = await is_risk_group_table_empty(db)
         if empty:
-            logger.info("clustering.bootstrap_started")
-            await _clustering_job()
+            logger.info("risk_grouping.bootstrap_started")
+            await _risk_grouping_job()
     except Exception as exc:  # pragma: no cover
-        logger.warning("clustering.bootstrap_failed", error=str(exc))
+        logger.warning("risk_grouping.bootstrap_failed", error=str(exc))
 
 
 def start_scheduler() -> None:
     global _scheduler
     if _scheduler is not None:
         return
-    # Multi-worker protection: if this Python process has sibling workers (e.g.
-    # `uvicorn --workers 4`), only the process with index 0 runs the scheduler.
-    # Otherwise alerts fire N times per interval. WORKER_INDEX is set by the
-    # user's deployment config; absent → assume single-worker.
     worker_idx = os.getenv("WORKER_INDEX")
     if worker_idx is not None and worker_idx != "0":
         logger.info("scheduler.skipped_non_leader", index=worker_idx)
         return
 
+    import datetime as _dt
     scheduler = AsyncIOScheduler(timezone="UTC")
     scheduler.add_job(
         _alert_job,
@@ -104,17 +91,13 @@ def start_scheduler() -> None:
         max_instances=1,
         coalesce=True,
     )
-    import datetime as _dt
-    # Interval job for the long-running warmup
     scheduler.add_job(
         _warmup_job,
         "interval",
         seconds=settings.price_refresh_interval,
-        id="price-warmup",
+        id="market-warmup",
         max_instances=1,
         coalesce=True,
-        # Fire the first warmup ~3 seconds after startup so both currency
-        # buckets are pre-populated before any user request arrives.
         next_run_time=_dt.datetime.utcnow() + _dt.timedelta(seconds=3),
     )
     scheduler.add_job(
@@ -125,23 +108,20 @@ def start_scheduler() -> None:
         max_instances=1,
         coalesce=True,
     )
-    # Daily clustering refresh. The very first run (when the table is
-    # empty) is kicked off ~30 seconds after startup by
-    # _bootstrap_clustering_if_empty so the deployment doesn't have to
-    # wait 24h for its first cluster assignments.
+    # Daily risk-group refresh; first run kicked off 30s after startup.
     scheduler.add_job(
-        _clustering_job,
+        _risk_grouping_job,
         "interval",
         hours=24,
-        id="asset-clustering",
+        id="risk-grouping",
         max_instances=1,
         coalesce=True,
     )
     scheduler.add_job(
-        _bootstrap_clustering_if_empty,
+        _bootstrap_risk_grouping_if_empty,
         "date",
         run_date=_dt.datetime.utcnow() + _dt.timedelta(seconds=30),
-        id="clustering-bootstrap",
+        id="risk-grouping-bootstrap",
         max_instances=1,
     )
     scheduler.start()

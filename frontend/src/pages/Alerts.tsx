@@ -12,10 +12,10 @@ import { formatCurrency } from '@/lib/format';
 import type { AlertStatus } from '@/types';
 
 const statusColor: Record<AlertStatus, string> = {
-  ACTIVE: 'bg-brand-600/20 text-brand-200',
-  TRIGGERED: 'bg-up/20 text-up',
-  DISMISSED: 'bg-slate-600/30 text-slate-300',
-  DISABLED: 'bg-slate-600/30 text-slate-300',
+  ACTIVE:    'badge badge-dark',
+  TRIGGERED: 'badge badge-up',
+  DISMISSED: 'badge badge-neutral',
+  DISABLED:  'badge badge-neutral',
 };
 
 export default function Alerts() {
@@ -43,28 +43,29 @@ export default function Alerts() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Алерты</h1>
-        <p className="text-slate-400 text-sm">
-          Уведомления при достижении целевой цены. Проверка каждые 30 секунд.
+        <h1 className="h-page">Алерты</h1>
+        <p className="text-neutral-500 text-sm mt-1">
+          Уведомления при достижении целевой цены. Проверка каждые 30 секунд. Цены в ₽.
         </p>
       </div>
 
       {pending.length > 0 && (
-        <div className="card border-up/40 bg-up/10">
-          <h2 className="font-semibold mb-2 text-up">🔔 Сработавшие уведомления</h2>
-          <div className="divide-y divide-up/20">
+        <div className="card border-l-2 border-l-up">
+          <h2 className="font-semibold mb-2 text-neutral-900">Сработавшие уведомления</h2>
+          <div className="divide-y divide-neutral-200">
             {pending.map((a) => (
-              <div key={a.id} className="py-2 flex items-center justify-between">
+              <div key={a.id} className="py-2 flex items-center justify-between gap-3">
                 <div>
-                  <Link to={`/coins/${a.coin_id}`} className="font-medium hover:text-brand-300">
-                    {a.name} ({a.symbol})
+                  <Link to={`/securities/${a.ticker}`} className="ticker hover:underline">
+                    {a.ticker}
                   </Link>{' '}
+                  <span className="text-neutral-700">{a.name}</span>{' '}
                   — цена{' '}
                   {a.condition === 'ABOVE' ? 'поднялась выше' : 'упала ниже'}{' '}
-                  <span className="font-mono">{formatCurrency(a.threshold_price, a.threshold_currency?.toUpperCase())}</span>
+                  <span className="num">{formatCurrency(a.threshold_price, 'RUB')}</span>
                   {a.triggered_price !== null && (
-                    <span className="text-xs text-slate-400 ml-2">
-                      (зафиксировано {formatCurrency(a.triggered_price, a.threshold_currency?.toUpperCase())}){' '}
+                    <span className="text-xs text-neutral-500 ml-2">
+                      (зафиксировано <span className="num">{formatCurrency(a.triggered_price, 'RUB')}</span>){' '}
                       {a.triggered_at &&
                         format(new Date(a.triggered_at), 'dd.MM.yyyy HH:mm')}
                     </span>
@@ -84,19 +85,19 @@ export default function Alerts() {
 
       <div className="card">
         {alerts.length === 0 ? (
-          <div className="text-sm text-slate-400">
-            У вас пока нет алертов. Создайте алерт со страницы монеты.
+          <div className="text-sm text-neutral-500">
+            У вас пока нет алертов. Создайте алерт со страницы актива.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="text-left text-slate-400 text-xs uppercase">
+              <thead>
                 <tr>
-                  <th className="py-2">Монета</th>
-                  <th>Условие</th>
-                  <th className="text-right">Порог</th>
-                  <th>Статус</th>
-                  <th>Сработал</th>
+                  <th className="text-left">Актив</th>
+                  <th className="text-left">Условие</th>
+                  <th className="text-right">Порог, ₽</th>
+                  <th className="text-left">Статус</th>
+                  <th className="text-left">Сработал</th>
                   <th className="text-right"></th>
                 </tr>
               </thead>
@@ -104,25 +105,23 @@ export default function Alerts() {
                 {alerts.map((a) => (
                   <tr key={a.id} className="table-row">
                     <td className="py-2">
-                      <Link to={`/coins/${a.coin_id}`} className="hover:text-brand-300 font-medium">
-                        {a.name}{' '}
-                        <span className="text-xs text-slate-400 uppercase">{a.symbol}</span>
+                      <Link to={`/securities/${a.ticker}`} className="hover:underline">
+                        <span className="ticker">{a.ticker}</span>{' '}
+                        <span className="text-neutral-500">{a.name}</span>
                       </Link>
                     </td>
                     <td>{a.condition === 'ABOVE' ? 'Выше' : 'Ниже'}</td>
-                    <td className="text-right">{formatCurrency(a.threshold_price, a.threshold_currency?.toUpperCase())}</td>
+                    <td className="text-right num">{formatCurrency(a.threshold_price, 'RUB')}</td>
                     <td>
-                      <span className={`px-2 py-0.5 rounded-full text-xs ${statusColor[a.status]}`}>
-                        {a.status}
-                      </span>
+                      <span className={statusColor[a.status]}>{a.status}</span>
                     </td>
                     <td>
                       {a.triggered_at
                         ? format(new Date(a.triggered_at), 'dd.MM.yyyy HH:mm')
                         : '—'}
                       {a.triggered_price !== null && (
-                        <span className="text-xs text-slate-400 ml-2">
-                          {formatCurrency(a.triggered_price, a.threshold_currency?.toUpperCase())}
+                        <span className="text-xs text-neutral-500 ml-2 num">
+                          {formatCurrency(a.triggered_price, 'RUB')}
                         </span>
                       )}
                     </td>
@@ -132,16 +131,16 @@ export default function Alerts() {
                           className="btn btn-ghost text-xs"
                           onClick={() => reactivate.mutate(a.id)}
                         >
-                          Активировать заново
+                          Активировать
                         </button>
                       )}
                       <button
-                        className="text-slate-500 hover:text-down"
+                        className="text-neutral-500 hover:text-down"
                         onClick={() => {
                           if (confirm('Удалить алерт?')) delMut.mutate(a.id);
                         }}
                       >
-                        🗑
+                        ✕
                       </button>
                     </td>
                   </tr>

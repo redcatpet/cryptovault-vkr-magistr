@@ -16,8 +16,7 @@ from app.schemas.portfolio import (
 )
 from app.schemas.recommendation import (
     ActionItemRead,
-    ClusterAllocationRead,
-    ClusterDeviationRead,
+    HoldingTargetRead,
     RecommendationResponse,
 )
 from app.services import portfolio_recommendation, portfolio_service
@@ -131,11 +130,14 @@ async def get_recommendation(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> RecommendationResponse:
-    """Returns the recommended cluster-level allocation for this portfolio.
+    """Risk-oriented target weights for this portfolio.
 
-    Combines the user's risk profile (Stage 1) with current asset cluster
-    assignments (Stage 2). Requires the user to have completed the
-    risk-profile questionnaire — returns 400 if not.
+    Combines the user's risk profile with the annualised volatility of each
+    holding (cf. thesis gl. 1.3, eq. 1.3-1.12): fᵢ = min(1, σ_p^max / σᵢ),
+    w̃ᵢ = fᵢ / σᵢ, wᵢ = w̃ᵢ / Σⱼ w̃ⱼ.
+
+    Requires the user to have completed the risk-profile questionnaire —
+    returns 400 if not.
     """
     result = await portfolio_recommendation.get_recommendation(
         db, current_user, portfolio_id
@@ -144,41 +146,41 @@ async def get_recommendation(
         profile_type=result.profile_type,
         portfolio_id=result.portfolio_id,
         portfolio_value=result.portfolio_value,
-        target=[
-            ClusterAllocationRead(
-                label=t.label,
-                weight=t.weight,
-                market_value=t.market_value,
+        sigma_p_max=result.sigma_p_max,
+        universe_q33=result.universe_q33,
+        universe_q67=result.universe_q67,
+        universe_sigma_max=result.universe_sigma_max,
+        holdings=[
+            HoldingTargetRead(
+                ticker=h.ticker,
+                name=h.name,
+                quantity=h.quantity,
+                volatility_annualised=h.volatility_annualised,
+                risk_group=h.risk_group,
+                f_coef=h.f_coef,
+                w_tilde=h.w_tilde,
+                target_weight=h.target_weight,
+                current_weight=h.current_weight,
+                target_value=h.target_value,
+                current_value=h.current_value,
+                delta_weight=h.delta_weight,
             )
-            for t in result.target
-        ],
-        current=[
-            ClusterAllocationRead(
-                label=c.label,
-                weight=c.weight,
-                market_value=c.market_value,
-            )
-            for c in result.current
-        ],
-        deviations=[
-            ClusterDeviationRead(
-                label=d.label,
-                target=d.target,
-                current=d.current,
-                delta=d.delta,
-            )
-            for d in result.deviations
+            for h in result.holdings
         ],
         actions=[
             ActionItemRead(
-                cluster_label=a.cluster_label,
+                ticker=a.ticker,
+                name=a.name,
                 action=a.action,
+                shares=a.shares,
+                current_price=a.current_price,
                 amount_currency=a.amount_currency,
                 amount_pct=a.amount_pct,
                 note=a.note,
             )
             for a in result.actions
         ],
+        all_holdings_exceed_admissible=result.all_holdings_exceed_admissible,
         unclassified_value=result.unclassified_value,
-        unclassified_coin_ids=result.unclassified_coin_ids,
+        unclassified_tickers=result.unclassified_tickers,
     )

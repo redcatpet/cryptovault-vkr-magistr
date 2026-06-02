@@ -3,16 +3,10 @@
 Adapted from the testing methodology required of broker-dealers in the
 Russian Federation by the Bank of Russia for unqualified investors
 (Положение Банка России № 706-П, методические рекомендации к ст. 3.1
-ФЗ № 39-ФЗ «О рынке ценных бумаг»). The original 7-question bank for
-qualifying retail clients screens for: investment horizon, drawdown
-tolerance, prior experience with volatile assets, investment goal, the
-share of liquid savings being committed, age (as a proxy for proximity
-to a payout horizon), and absolute loss tolerance.
-
-We adapt those constructs to the cryptocurrency domain — replacing
-"securities with margin trading" with "volatile crypto assets" and
-adjusting drawdown thresholds (30% rather than 10%) to reflect the
-higher historical volatility of the asset class.
+ФЗ № 39-ФЗ «О рынке ценных бумаг»). The 7-question bank screens for:
+investment horizon, drawdown tolerance, prior experience with exchange-traded
+instruments, investment goal, the share of liquid savings being committed,
+life-stage liquidity needs, and absolute loss tolerance.
 
 Each question has a list of options. Each option carries a score in
 the range 0–6 (higher = more risk-tolerant). The total across all
@@ -45,7 +39,7 @@ class Question:
 QUESTIONS: List[Question] = [
     Question(
         id="horizon",
-        text="На какой срок вы планируете инвестировать в криптовалюты?",
+        text="На какой срок вы планируете инвестировать в акции и биржевые фонды?",
         rationale=(
             "Investment horizon is the strongest single predictor of risk "
             "capacity in classical finance (Markowitz 1952, Brinson et al. "
@@ -61,14 +55,14 @@ QUESTIONS: List[Question] = [
     Question(
         id="drawdown_reaction",
         text=(
-            "Стоимость вашего портфеля упала на 30% за месяц. "
+            "Стоимость вашего портфеля из акций снизилась на 15% за месяц. "
             "Как вы поступите?"
         ),
         rationale=(
             "Models the 'panic selling' bias documented in behavioural "
             "finance (Kahneman & Tversky 1979). Required wording in the "
-            "Bank of Russia unqualified-investor test, drawdown changed "
-            "from 10% to 30% to reflect crypto volatility."
+            "Bank of Russia unqualified-investor test, calibrated for "
+            "exchange-traded shares rather than speculative assets."
         ),
         options=[
             Option("Продам всё, чтобы избежать дальнейших потерь", 0),
@@ -81,7 +75,7 @@ QUESTIONS: List[Question] = [
         id="experience",
         text=(
             "Каков ваш опыт работы с волатильными активами "
-            "(акции, ETF, криптовалюты, деривативы)?"
+            "(акции, биржевые фонды, облигации, производные инструменты)?"
         ),
         rationale=(
             "Direct mapping of the Bank of Russia § 3.1 question on prior "
@@ -96,7 +90,7 @@ QUESTIONS: List[Question] = [
     ),
     Question(
         id="goal",
-        text="Какова ваша основная цель инвестирования в криптовалюты?",
+        text="Какова ваша основная цель инвестирования в ценные бумаги?",
         rationale=(
             "Goal alignment is referenced both in the Bank of Russia test "
             "and in robo-advisor design (Wealthfront, Betterment). "
@@ -113,7 +107,7 @@ QUESTIONS: List[Question] = [
         id="savings_share",
         text=(
             "Какую долю своих свободных накоплений вы готовы вложить "
-            "в криптоактивы?"
+            "в акции и биржевые фонды?"
         ),
         rationale=(
             "The Bank of Russia test mandates explicit measurement of the "
@@ -146,7 +140,7 @@ QUESTIONS: List[Question] = [
     Question(
         id="loss_tolerance",
         text=(
-            "Какой максимальный убыток по криптопортфелю вы готовы "
+            "Какой максимальный убыток по инвестиционному портфелю вы готовы "
             "перенести без эмоционального дискомфорта?"
         ),
         rationale=(

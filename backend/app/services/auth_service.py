@@ -89,6 +89,7 @@ async def register_user(db: AsyncSession, payload: RegisterRequest) -> User:
         email=payload.email.lower(),
         hashed_password=hash_password(payload.password),
         full_name=payload.full_name,
+        display_currency="RUB",
     )
     db.add(user)
     try:

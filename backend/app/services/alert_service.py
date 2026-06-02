@@ -1,10 +1,11 @@
-"""Alert service: CRUD and background checking logic."""
+"""Alert service: CRUD and background checking logic.
+
+Prices come from MOEX (TQBR board, RUB). Thresholds are always RUB.
+"""
 
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from itertools import islice
-from typing import Iterable, Iterator, TypeVar
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
@@ -12,27 +13,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import get_logger
 from app.core.metrics import alert_worker_run_duration, alerts_triggered
-from app.integrations.coingecko import get_coingecko
+from app.integrations.moex import MoexError, get_moex
 from app.models.alert import Alert, AlertCondition, AlertStatus
 from app.models.user import User
 from app.schemas.alert import AlertCreate, AlertUpdate
 
 logger = get_logger(__name__)
-
-T = TypeVar("T")
-
-# CoinGecko's /simple/price has a URL length limit (~8KB). To stay well clear we
-# chunk large alert sets into batches of this many coin IDs per HTTP call.
-_PRICE_BATCH_SIZE = 80
-
-
-def _chunked(seq: Iterable[T], size: int) -> Iterator[list[T]]:
-    it = iter(seq)
-    while True:
-        batch = list(islice(it, size))
-        if not batch:
-            return
-        yield batch
 
 
 async def list_alerts(db: AsyncSession, user: User) -> list[Alert]:
@@ -45,12 +31,10 @@ async def list_alerts(db: AsyncSession, user: User) -> list[Alert]:
 async def create_alert(db: AsyncSession, user: User, payload: AlertCreate) -> Alert:
     alert = Alert(
         user_id=user.id,
-        coin_id=payload.coin_id,
-        symbol=payload.symbol.upper(),
+        ticker=payload.ticker.upper(),
         name=payload.name,
         condition=payload.condition,
         threshold_price=payload.threshold_price,
-        threshold_currency=(payload.threshold_currency or "usd").lower(),
     )
     db.add(alert)
     await db.commit()
@@ -61,7 +45,9 @@ async def create_alert(db: AsyncSession, user: User, payload: AlertCreate) -> Al
 async def _get_owned(db: AsyncSession, user: User, alert_id: int) -> Alert:
     alert = await db.get(Alert, alert_id)
     if not alert or alert.user_id != user.id:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Alert not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Alert not found"
+        )
     return alert
 
 
@@ -113,43 +99,26 @@ async def acknowledge_notification(db: AsyncSession, user: User, alert_id: int) 
 async def check_alerts(db: AsyncSession) -> int:
     """Poll current prices and trigger any matching alerts.
 
-    Groups alerts by `threshold_currency` so a RUB-denominated threshold is
-    compared against RUB price, not USD. Batches CoinGecko requests to stay
-    well below URL-length limits.
-
-    Returns the number of alerts newly triggered.
+    All MOEX prices are RUB; thresholds are stored as RUB. Returns the
+    number of alerts newly triggered.
     """
     result = await db.scalars(select(Alert).where(Alert.status == AlertStatus.ACTIVE))
     alerts = list(result.all())
     if not alerts:
         return 0
 
-    # group alerts by currency to minimise cross-currency confusion
-    by_currency: dict[str, list[Alert]] = {}
-    for a in alerts:
-        by_currency.setdefault((a.threshold_currency or "usd").lower(), []).append(a)
-
-    cg = get_coingecko()
-    # map: (currency, coin_id) -> price
-    price_map: dict[tuple[str, str], float] = {}
-    for ccy, group in by_currency.items():
-        coin_ids = sorted({a.coin_id for a in group})
-        for chunk in _chunked(coin_ids, _PRICE_BATCH_SIZE):
-            try:
-                prices = await cg.get_simple_price(chunk, vs_currencies=ccy)
-            except Exception as exc:
-                logger.warning("alerts.price_fetch_failed", currency=ccy, error=str(exc))
-                continue
-            for coin_id, currencies in prices.items():
-                val = (currencies or {}).get(ccy)
-                if val is not None:
-                    price_map[(ccy, coin_id)] = float(val)
+    tickers = sorted({a.ticker for a in alerts})
+    cli = get_moex()
+    try:
+        price_map = await cli.get_quotes(tickers)
+    except MoexError as exc:
+        logger.warning("alerts.price_fetch_failed", error=str(exc))
+        return 0
 
     triggered = 0
     now = datetime.now(timezone.utc)
     for alert in alerts:
-        ccy = (alert.threshold_currency or "usd").lower()
-        current = price_map.get((ccy, alert.coin_id))
+        current = price_map.get(alert.ticker)
         if current is None:
             continue
         threshold = float(alert.threshold_price)

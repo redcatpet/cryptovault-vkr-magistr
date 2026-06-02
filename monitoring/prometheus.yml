@@ -2,11 +2,11 @@ global:
   scrape_interval: 15s
   evaluation_interval: 15s
   external_labels:
-    monitor: cryptovault
+    monitor: riskvault
 
 scrape_configs:
   # Scrape FastAPI's /metrics. Inside the compose network the API is at `api:8000`.
-  - job_name: cryptovault-api
+  - job_name: riskvault-api
     metrics_path: /metrics
     scheme: http
     static_configs:

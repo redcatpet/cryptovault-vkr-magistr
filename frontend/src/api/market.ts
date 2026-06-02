@@ -1,32 +1,39 @@
 import { api } from './client';
-import type { CoinDetail, CoinSummary, PriceHistory } from '@/types';
+import type {
+  PriceHistory,
+  SecurityDetail,
+  SecuritySearchResult,
+  SecuritySummary,
+} from '@/types';
 
-export async function listCoins(
-  params: { vs_currency?: string; per_page?: number; page?: number } = {}
-): Promise<CoinSummary[]> {
-  const { data } = await api.get<CoinSummary[]>('/market/coins', { params });
+export async function listSecurities(
+  params: { limit?: number } = {}
+): Promise<SecuritySummary[]> {
+  const { data } = await api.get<SecuritySummary[]>('/market/securities', { params });
   return data;
 }
 
-export async function searchCoins(query: string): Promise<Array<{ id: string; symbol: string; name: string; thumb?: string }>> {
-  const { data } = await api.get('/market/search', { params: { query } });
-  return data;
-}
-
-export async function getCoin(coinId: string, vs_currency: string = 'usd'): Promise<CoinDetail> {
-  const { data } = await api.get<CoinDetail>(`/market/coins/${coinId}`, {
-    params: { vs_currency },
+export async function searchSecurities(
+  query: string
+): Promise<SecuritySearchResult[]> {
+  const { data } = await api.get<SecuritySearchResult[]>('/market/search', {
+    params: { query },
   });
+  return data;
+}
+
+export async function getSecurity(ticker: string): Promise<SecurityDetail> {
+  const { data } = await api.get<SecurityDetail>(`/market/securities/${ticker}`);
   return data;
 }
 
 export async function getHistory(
-  coinId: string,
-  days: number = 30,
-  vs_currency: string = 'usd'
+  ticker: string,
+  days: number = 180
 ): Promise<PriceHistory> {
-  const { data } = await api.get<PriceHistory>(`/market/coins/${coinId}/history`, {
-    params: { days, vs_currency },
-  });
+  const { data } = await api.get<PriceHistory>(
+    `/market/securities/${ticker}/history`,
+    { params: { days } }
+  );
   return data;
 }

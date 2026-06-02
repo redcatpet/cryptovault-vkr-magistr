@@ -1,4 +1,4 @@
-{
+﻿{
   "annotations": {
     "list": [
       {
@@ -198,19 +198,19 @@
     {
       "type": "row",
       "id": 101,
-      "title": "External data — CoinGecko",
+      "title": "External data — MOEX ISS",
       "gridPos": { "h": 1, "w": 24, "x": 0, "y": 14 },
       "collapsed": false
     },
     {
       "id": 7,
-      "title": "CoinGecko calls by status",
+      "title": "MOEX ISS calls by status",
       "type": "timeseries",
       "gridPos": { "h": 7, "w": 12, "x": 0, "y": 15 },
       "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
       "targets": [
         {
-          "expr": "sum(rate(coingecko_api_requests_total[1m])) by (status)",
+          "expr": "sum(rate(market_api_requests_total[1m])) by (status)",
           "legendFormat": "{{status}}",
           "refId": "A"
         }
@@ -231,7 +231,7 @@
       "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
       "targets": [
         {
-          "expr": "sum(rate(coingecko_cache_total{outcome=\"hit\"}[5m])) / sum(rate(coingecko_cache_total[5m])) * 100",
+          "expr": "sum(rate(market_cache_total{outcome=\"hit\"}[5m])) / sum(rate(market_cache_total[5m])) * 100",
           "legendFormat": "hit %",
           "refId": "A"
         }
@@ -260,13 +260,13 @@
     },
     {
       "id": 9,
-      "title": "CoinGecko p95 duration",
+      "title": "MOEX ISS p95 duration",
       "type": "timeseries",
       "gridPos": { "h": 7, "w": 6, "x": 18, "y": 15 },
       "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
       "targets": [
         {
-          "expr": "histogram_quantile(0.95, sum(rate(coingecko_api_request_duration_seconds_bucket[5m])) by (le, endpoint))",
+          "expr": "histogram_quantile(0.95, sum(rate(market_api_request_duration_seconds_bucket[5m])) by (le, endpoint))",
           "legendFormat": "{{endpoint}}",
           "refId": "A"
         }
@@ -367,13 +367,13 @@
   "refresh": "15s",
   "schemaVersion": 38,
   "style": "dark",
-  "tags": ["cryptovault", "backend"],
+  "tags": ["riskvault", "backend"],
   "templating": { "list": [] },
   "time": { "from": "now-15m", "to": "now" },
   "timepicker": {},
   "timezone": "browser",
-  "title": "CryptoVault · Backend Overview",
-  "uid": "cryptovault-overview",
+  "title": "RiskVault · Backend Overview",
+  "uid": "riskvault-overview",
   "version": 1,
   "weekStart": ""
 }

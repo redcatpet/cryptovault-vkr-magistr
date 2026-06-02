@@ -1,9 +1,14 @@
-"""Portfolio and transaction business logic."""
+"""Portfolio and transaction business logic.
+
+Quotes come from MOEX ISS — TQBR board, always RUB. The user's
+``display_currency`` setting is retained at the API level for future
+multi-currency support but is currently RUB-only for this MOEX-backed
+implementation.
+"""
 
 from __future__ import annotations
 
 from decimal import Decimal
-from typing import Iterable
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
@@ -11,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import get_logger
 from app.core.metrics import portfolio_operations, transactions_recorded
-from app.integrations.coingecko import CoinGeckoError, get_coingecko
+from app.integrations.moex import MoexError, get_moex
 from app.models.portfolio import (
     Holding,
     Portfolio,
@@ -34,7 +39,8 @@ ZERO = Decimal("0")
 
 def _to_decimal(value) -> Decimal:
     """Normalise any incoming number to Decimal without losing precision.
-    Converts via `str()` because `Decimal(float)` inherits float's binary imprecision.
+    Converts via ``str()`` because ``Decimal(float)`` inherits float's
+    binary imprecision.
     """
     if value is None:
         return ZERO
@@ -48,7 +54,9 @@ def _to_decimal(value) -> Decimal:
 
 async def list_portfolios(db: AsyncSession, user: User) -> list[Portfolio]:
     result = await db.scalars(
-        select(Portfolio).where(Portfolio.user_id == user.id).order_by(Portfolio.created_at.desc())
+        select(Portfolio)
+        .where(Portfolio.user_id == user.id)
+        .order_by(Portfolio.created_at.desc())
     )
     return list(result.all())
 
@@ -73,7 +81,9 @@ async def get_portfolio(
 ) -> Portfolio:
     portfolio = await db.get(Portfolio, portfolio_id)
     if not portfolio or portfolio.user_id != user.id:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Portfolio not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Portfolio not found"
+        )
     return portfolio
 
 
@@ -117,10 +127,22 @@ async def create_transaction(
     db: AsyncSession, user: User, portfolio_id: int, payload: TransactionCreate
 ) -> Transaction:
     portfolio = await get_portfolio(db, user, portfolio_id)
+    ticker = payload.ticker.upper()
+    if payload.tx_type in (TransactionType.SELL, TransactionType.TRANSFER_OUT):
+        holding = await db.scalar(
+            select(Holding).where(
+                Holding.portfolio_id == portfolio_id,
+                Holding.ticker == ticker,
+            )
+        )
+        _assert_can_reduce_holding(
+            current_quantity=_to_decimal(holding.quantity) if holding else ZERO,
+            requested_quantity=_to_decimal(payload.quantity),
+            ticker=ticker,
+        )
     tx = Transaction(
         portfolio_id=portfolio.id,
-        coin_id=payload.coin_id,
-        symbol=payload.symbol.upper(),
+        ticker=ticker,
         name=payload.name,
         tx_type=payload.tx_type,
         quantity=_to_decimal(payload.quantity),
@@ -132,11 +154,32 @@ async def create_transaction(
     db.add(tx)
     await db.flush()
 
-    await _recompute_holding(db, portfolio_id, payload.coin_id, payload.symbol, payload.name)
+    await _recompute_holding(db, portfolio_id, ticker, payload.name)
     await db.commit()
     await db.refresh(tx)
     transactions_recorded.labels(tx_type=payload.tx_type.value).inc()
     return tx
+
+
+def _assert_can_reduce_holding(
+    *,
+    current_quantity: Decimal,
+    requested_quantity: Decimal,
+    ticker: str,
+) -> None:
+    if current_quantity <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"В портфеле нет акций {ticker} для продажи",
+        )
+    if requested_quantity > current_quantity:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"Недостаточно акций {ticker}: в портфеле {int(current_quantity)}, "
+                f"запрошено {int(requested_quantity)}"
+            ),
+        )
 
 
 async def delete_transaction(
@@ -145,32 +188,31 @@ async def delete_transaction(
     await get_portfolio(db, user, portfolio_id)
     tx = await db.get(Transaction, tx_id)
     if not tx or tx.portfolio_id != portfolio_id:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Transaction not found")
-    coin_id, symbol, name = tx.coin_id, tx.symbol, tx.name
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Transaction not found"
+        )
+    ticker, name = tx.ticker, tx.name
     await db.delete(tx)
     await db.flush()
-    await _recompute_holding(db, portfolio_id, coin_id, symbol, name)
+    await _recompute_holding(db, portfolio_id, ticker, name)
     await db.commit()
 
 
 async def _recompute_holding(
     db: AsyncSession,
     portfolio_id: int,
-    coin_id: str,
-    symbol: str,
+    ticker: str,
     name: str,
 ) -> None:
-    """Re-derive the aggregated holding from all transactions for a coin.
+    """Re-derive the aggregated holding from all transactions for a ticker.
 
-    O(n) in the number of transactions for this coin in this portfolio. For
-    typical B2C use (<1000 tx per user) this is fine; for heavy users we'd
-    switch to an incremental update on create/delete.
+    O(n) in the number of transactions for this ticker in this portfolio.
     """
     txs = list(
         await db.scalars(
             select(Transaction).where(
                 Transaction.portfolio_id == portfolio_id,
-                Transaction.coin_id == coin_id,
+                Transaction.ticker == ticker,
             )
         )
     )
@@ -194,7 +236,7 @@ async def _recompute_holding(
     holding = await db.scalar(
         select(Holding).where(
             Holding.portfolio_id == portfolio_id,
-            Holding.coin_id == coin_id,
+            Holding.ticker == ticker,
         )
     )
 
@@ -208,8 +250,7 @@ async def _recompute_holding(
     if holding is None:
         holding = Holding(
             portfolio_id=portfolio_id,
-            coin_id=coin_id,
-            symbol=symbol.upper(),
+            ticker=ticker,
             name=name,
             quantity=quantity,
             avg_buy_price=avg_price,
@@ -217,7 +258,6 @@ async def _recompute_holding(
         )
         db.add(holding)
     else:
-        holding.symbol = symbol.upper()
         holding.name = name
         holding.quantity = quantity
         holding.avg_buy_price = avg_price
@@ -244,39 +284,25 @@ async def build_summary(
     holdings = await list_holdings(db, user, portfolio_id)
 
     prices: dict[str, Decimal | None] = {}
-    images: dict[str, str] = {}
     if holdings:
-        coin_ids = [h.coin_id for h in holdings]
-        cg = get_coingecko()
+        tickers = [h.ticker for h in holdings]
+        cli = get_moex()
         try:
-            markets = await cg.list_coins_markets(
-                vs_currency=(user.display_currency or "usd").lower(),
-                per_page=len(coin_ids),
-                ids=coin_ids,
-                price_change_percentage="",
-            )
-        except (CoinGeckoError, Exception) as exc:
-            # Keep holdings visible with "price unavailable" instead of fake 0 —
-            # UI rendered $0 would mislead the user into thinking their portfolio
-            # crashed. We log so the operator knows upstream is down.
-            logger.warning("portfolio.coingecko_unavailable", error=str(exc))
-            markets = []
-        for row in markets:
-            price = row.get("current_price")
-            prices[row["id"]] = _to_decimal(price) if price is not None else None
-            if row.get("image"):
-                images[row["id"]] = row["image"]
+            quote_map = await cli.get_quotes(tickers)
+        except MoexError as exc:
+            logger.warning("portfolio.moex_unavailable", error=str(exc))
+            quote_map = {}
+        for t, p in quote_map.items():
+            prices[t] = _to_decimal(p)
 
     total_market = ZERO
     total_cost = ZERO
-    have_any_price = False
     enriched: list[HoldingWithMarket] = []
     for h in holdings:
         qty = _to_decimal(h.quantity)
         cost = _to_decimal(h.total_cost)
-        current_price = prices.get(h.coin_id)
+        current_price = prices.get(h.ticker)
         if current_price is not None:
-            have_any_price = True
             market_value = current_price * qty
             total_market += market_value
         else:
@@ -294,8 +320,7 @@ async def build_summary(
             HoldingWithMarket(
                 id=h.id,
                 portfolio_id=h.portfolio_id,
-                coin_id=h.coin_id,
-                symbol=h.symbol,
+                ticker=h.ticker,
                 name=h.name,
                 quantity=float(qty),
                 avg_buy_price=float(_to_decimal(h.avg_buy_price)),
@@ -304,7 +329,6 @@ async def build_summary(
                 market_value=float(market_value) if market_value is not None else None,
                 unrealized_pnl=float(pnl) if pnl is not None else None,
                 unrealized_pnl_percent=float(pnl_pct) if pnl_pct is not None else None,
-                image=images.get(h.coin_id),
             )
         )
 
